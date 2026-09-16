@@ -2,11 +2,11 @@
   "name": "mobileKeychain",
   "expo": {
     "android": {
-      "versionCode": 257
+      "versionCode": 258
     },
     "ios": {
-      "buildNumber": "258"
+      "buildNumber": "259"
     },
-    "version": "2.13.6"
+    "version": "2.13.7"
   }
 }
