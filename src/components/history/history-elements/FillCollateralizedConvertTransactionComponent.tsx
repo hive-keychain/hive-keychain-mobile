@@ -57,9 +57,9 @@ const FillCollateralizedConvertTransactionComponent = ({
       }
       date={date}
       textLine1={translate('wallet.operations.convert.fill_convert_request')}
-      textLine2={` ${formattedAmountOut} ${
-        amount_out.split(' ')[1]
-      } => ${formattedAmountIn} ${amount_in.split(' ')[1]}`}
+      textLine2={`${formattedAmountIn} ${
+        amount_in.split(' ')[1]
+      } => ${formattedAmountOut} ${amount_out.split(' ')[1]}`}
     />
   );
 };
