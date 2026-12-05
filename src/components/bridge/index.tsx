@@ -22,17 +22,16 @@ class Bridge extends Component implements InnerProps {
 
   sendMessage(methodName: string, params: any[]) {
     const id = Math.random().toString(36).substr(2, 9); //just unique id
-    const paramsJoined = params
+    const serializedParams = params
       .map((e) =>
-        typeof e === 'string'
-          ? e.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
-          : e,
+        (JSON.stringify(e) ?? 'undefined')
+          .replace(/\u2028/g, '\\u2028')
+          .replace(/\u2029/g, '\\u2029'),
       )
-
-      .join("','");
+      .join(',');
     const js = `
-        returnValue = window.${methodName}('${paramsJoined}');
-        returnObject = JSON.stringify({id: "${id}", data: returnValue});
+        returnValue = window.${methodName}(${serializedParams});
+        returnObject = JSON.stringify({id: ${JSON.stringify(id)}, data: returnValue});
         window.ReactNativeWebView.postMessage(returnObject);
     `;
 
@@ -43,8 +42,8 @@ class Bridge extends Component implements InnerProps {
     const id = Math.random().toString(36).substr(2, 9); //just unique id
 
     const js = `
-        returnValue = window.signBuffer(new Uint8Array([${buffer}]),'${key}');
-        returnObject = JSON.stringify({id: "${id}", data: returnValue});
+        returnValue = window.signBuffer(new Uint8Array([${buffer}]),${JSON.stringify(key)});
+        returnObject = JSON.stringify({id: ${JSON.stringify(id)}, data: returnValue});
         window.ReactNativeWebView.postMessage(returnObject);
 
     `;
