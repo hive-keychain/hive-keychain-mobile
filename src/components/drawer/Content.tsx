@@ -13,6 +13,7 @@ import Icon from 'components/hive/Icon';
 import React, {useContext} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {ConnectedProps, connect} from 'react-redux';
+import {Chain, useChainContext} from 'src/context/multichain.context';
 import {Theme, ThemeContext} from 'src/context/theme.context';
 import {Icons} from 'src/enums/icons.enum';
 import {PRIMARY_RED_COLOR} from 'src/styles/colors';
@@ -50,6 +51,7 @@ const hiddenRoutesInMain = [
 ];
 
 const DrawerContent = (props: Props) => {
+  const {setChain} = useChainContext();
   const {user, lock, navigation, state, addTab, descriptors} =
     props || ({} as Props);
 
@@ -85,6 +87,19 @@ const DrawerContent = (props: Props) => {
         contentContainerStyle={styles.contentContainer}>
         <DrawerHeader theme={theme} props={props} />
         <View style={{flex: 1, marginTop: 10}}>
+          {__DEV__ && (
+            <MenuItem
+              labelTranslationKey="evm.wallet"
+              theme={theme}
+              onPress={() => {
+                setChain(Chain.EVM);
+                navigation.navigate('Wallet', {screen: 'WalletScreen'});
+                navigation.closeDrawer();
+              }}
+              iconImage={<Icon name={Icons.ACCOUNTS} theme={theme} color={PRIMARY_RED_COLOR} />}
+              drawBottomLine
+            />
+          )}
           <MenuItem
             labelTranslationKey="navigation.accounts"
             theme={theme}

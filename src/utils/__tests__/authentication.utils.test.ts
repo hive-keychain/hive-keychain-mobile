@@ -51,6 +51,24 @@ describe('authentication.utils', () => {
         {requireAuthentication: false},
       );
     });
+
+    it('does not rewrite the master key so Hive and EVM blobs stay decryptable', async () => {
+      (SecureStoreUtils.saveOnSecureStore as jest.Mock).mockResolvedValue(
+        undefined,
+      );
+
+      await AuthUtils.persistPinSecret('4242');
+
+      const savedKeys = (
+        SecureStoreUtils.saveOnSecureStore as jest.Mock
+      ).mock.calls.map((call) => call[0]);
+      expect(savedKeys).toEqual([
+        KeychainStorageKeyEnum.PIN_SALT,
+        KeychainStorageKeyEnum.PIN_HASH,
+      ]);
+      expect(savedKeys).not.toContain(KeychainStorageKeyEnum.MASTER_KEY);
+      expect(savedKeys).not.toContain(KeychainStorageKeyEnum.SECURE_MK);
+    });
   });
 
   describe('verifyPin', () => {

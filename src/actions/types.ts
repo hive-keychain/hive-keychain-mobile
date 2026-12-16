@@ -10,6 +10,11 @@ export const FORGET_ACCOUNTS = 'FORGET_ACCOUNTS';
 export const FORGET_ACCOUNT = 'FORGET_ACCOUNT';
 export const UPDATE_ACCOUNTS = 'UPDATE_ACCOUNTS';
 
+// EVM accounts (public in-memory records only; secrets stay encrypted)
+export const INIT_EVM_ACCOUNTS = 'INIT_EVM_ACCOUNTS';
+export const SET_ACTIVE_EVM_ADDRESS = 'SET_ACTIVE_EVM_ADDRESS';
+export const SET_EVM_PENDING = 'SET_EVM_PENDING';
+
 // hive
 export const ACTIVE_ACCOUNT = 'ACTIVE_ACCOUNT';
 export const GLOBAL_PROPS = 'GLOBAL_PROPS';

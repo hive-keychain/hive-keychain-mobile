@@ -7,8 +7,16 @@ import Separator from 'components/ui/Separator';
 import useLockedPortrait from 'hooks/useLockedPortrait';
 import {MainNavigation} from 'navigators/Root.types';
 import React, {useEffect, useRef, useState} from 'react';
-import {StyleSheet, Text, View, useWindowDimensions} from 'react-native';
+import {
+  AppState,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import {initialWindowMetrics} from 'react-native-safe-area-context';
+import Toast from 'react-native-root-toast';
 import GestureRecognizer from 'react-native-swipe-gestures';
 import QRCode from 'react-qr-code';
 import {ConnectedProps, connect} from 'react-redux';
@@ -22,6 +30,7 @@ import {
 import {RootState} from 'store';
 import AccountUtils from 'utils/account.utils';
 import {translate} from 'utils/localize';
+import {requestFreshAuth} from 'utils/secret-auth.utils';
 
 export const QR_CONTENT_PREFIX = 'keychain://add_accounts=';
 
@@ -49,11 +58,56 @@ const ExportQRAccounts = ({
   const [check1, setCheck1] = useState<boolean>(false);
   const [check2, setCheck2] = useState<boolean>(false);
   const [showQR, setShowQR] = useState<boolean>(false);
+  const [awaitingPin, setAwaitingPin] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [busy, setBusy] = useState(false);
   const qrCodeRef = useRef<View>(null);
 
   useEffect(() => {
     exportAllAccountsQR();
   }, []);
+
+  useEffect(() => {
+    const onAppState = (next: string) => {
+      if (next !== 'active') {
+        setShowQR(false);
+        setAwaitingPin(false);
+        setPinInput('');
+      }
+    };
+    const sub = AppState.addEventListener('change', onAppState);
+    return () => sub.remove();
+  }, []);
+
+  const revealExport = async (pin?: string) => {
+    if (busy || !check1 || !check2) return;
+    setBusy(true);
+    try {
+      const result = await requestFreshAuth({
+        promptKey: 'unlock.authenticate',
+        pin,
+      });
+      if (result === 'authenticated') {
+        setShowQR(true);
+        setAwaitingPin(false);
+        setPinInput('');
+        return;
+      }
+      if (result === 'pin_required') {
+        setAwaitingPin(true);
+        return;
+      }
+      if (result === 'cancelled') {
+        Toast.show(translate('keys.export_auth_cancelled'));
+        setAwaitingPin(false);
+        setPinInput('');
+        return;
+      }
+      Toast.show(translate('keys.auth_failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const exportAllAccountsQR = () => {
     let tempAccountsDataQR: {
@@ -161,14 +215,51 @@ const ExportQRAccounts = ({
                         smallText
                       />
                     </View>
-                    <EllipticButton
-                      title={translate('settings.keys.show_qr_code')}
-                      style={{width: '80%'}}
-                      isWarningButton
-                      onPress={() => {
-                        if (check1 && check2) setShowQR(true);
-                      }}
-                    />
+                    {awaitingPin ? (
+                      <View style={{width: '100%', gap: 8}}>
+                        <Text style={[styles.textBase, styles.disclaimer]}>
+                          {translate('keys.pin_prompt')}
+                        </Text>
+                        <TextInput
+                          style={styles.pinInput}
+                          value={pinInput}
+                          onChangeText={setPinInput}
+                          placeholder={translate('unlock.enterPIN')}
+                          placeholderTextColor={getColors(theme).secondaryText}
+                          keyboardType="number-pad"
+                          secureTextEntry
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                        />
+                        <EllipticButton
+                          title={translate('keys.pin_submit')}
+                          style={{width: '80%'}}
+                          isWarningButton
+                          onPress={() => revealExport(pinInput)}
+                          disabled={busy || !pinInput.trim()}
+                        />
+                        <EllipticButton
+                          title={translate('common.cancel')}
+                          style={{width: '80%'}}
+                          onPress={() => {
+                            setAwaitingPin(false);
+                            setPinInput('');
+                            Toast.show(
+                              translate('keys.export_auth_cancelled'),
+                            );
+                          }}
+                          disabled={busy}
+                        />
+                      </View>
+                    ) : (
+                      <EllipticButton
+                        title={translate('settings.keys.show_qr_code')}
+                        style={{width: '80%'}}
+                        isWarningButton
+                        onPress={() => revealExport()}
+                        disabled={busy || !check1 || !check2}
+                      />
+                    )}
                   </View>
                 ) : (
                   <View style={{alignItems: 'center'}}>
@@ -278,6 +369,16 @@ const getStyles = (theme: Theme, {width, height}: Dimensions) =>
       justifyContent: 'space-between',
       flexDirection: 'row',
       display: 'flex',
+    },
+    pinInput: {
+      borderWidth: 1,
+      borderColor: getColors(theme).septenaryCardBorderColor,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      color: getColors(theme).secondaryText,
+      width: '100%',
+      marginBottom: 8,
     },
   });
 

@@ -1,4 +1,158 @@
 {
+  "evm": {
+    "wallet": "EVM wallet",
+    "preview": "Create, restore, or import an EVM account offline. After reconnecting, use Discover to find funded derived addresses.",
+    "add_account": "Add EVM account",
+    "continue_hive": "Continue with Hive",
+    "switch_to_hive": "Back to Hive",
+    "scanner": "Scan QR code",
+    "accounts": "Accounts",
+    "hive_account_required": "This request needs a Hive account. Add one in the Hive wallet, then open the link again.",
+    "mode": {
+      "restore": "Import from a seedphrase",
+      "create": "Create a new EVM wallet",
+      "import": "Import from a private key"
+    },
+    "add": {
+      "import_seed": "Import from a seedphrase",
+      "import_key": "Import from a private key",
+      "create": "Create a new EVM wallet",
+      "import_seed_title": "Import from seed",
+      "import_seed_caption": "Use your 12 or 24 words seed phrase to import your accounts into Keychain",
+      "seed_phrase_label": "Seed phrase",
+      "seed_phrase_placeholder": "12 or 24 words seed phrase, separated by whitespace",
+      "import_key_caption": "Enter the private key of the EVM account you want to import.",
+      "private_key_label": "Private Key",
+      "private_key_placeholder": "Private Key",
+      "create_title": "Create seed phrase",
+      "create_caption": "Create a new recovery phrase, then save it somewhere only you can access."
+    },
+    "restore": {
+      "hint": "Paste a recovery phrase. The first address is saved without a network connection. Use Discover after reconnecting to check balances and find more addresses.",
+      "placeholder": "Recovery phrase",
+      "submit": "Restore seed",
+      "working": "Restoring…",
+      "success": "EVM account restored",
+      "discover_next": "Balances stay unavailable until you reconnect and tap Discover.",
+      "invalid_length": "That recovery phrase has the wrong number of words.",
+      "invalid_checksum": "That recovery phrase failed its checksum check.",
+      "invalid_word": "Word {{wordNumber}} in that recovery phrase is invalid.",
+      "invalid_phrase": "That recovery phrase is invalid.",
+      "duplicate": "That address is already in this wallet."
+    },
+    "create": {
+      "hint": "Create a new 12-word recovery phrase. The wallet is saved only after you verify the backup.",
+      "submit": "Create wallet",
+      "working": "Creating…",
+      "success": "EVM wallet created",
+      "backup": "Write down this recovery phrase now. It is shown only once and is not stored until you verify it.",
+      "auth_to_view": "Authenticate to view your recovery phrase",
+      "auth_failed": "Authentication failed",
+      "auth_cancelled": "Authentication cancelled. The phrase stays hidden.",
+      "pin_prompt": "Enter your PIN to continue",
+      "pin_submit": "Confirm PIN",
+      "copy": "Copy phrase",
+      "copied": "Recovery phrase copied",
+      "continue_verify": "Continue to verify",
+      "verify_caption": "Enter the missing words from your recovery phrase to confirm you wrote them down.",
+      "verify_word": "Enter word {{n}}",
+      "verify_wrong": "That word does not match. Check your notes and try again.",
+      "verify_saved": "I have safely written down my recovery phrase outside of Keychain",
+      "verify_storage": "I understand that Keychain should not be the only place I keep this phrase",
+      "verify_submit": "Save wallet",
+      "verify_need_checks": "Confirm both checkboxes before saving.",
+      "done": "I saved it"
+    },
+    "import": {
+      "hint": "Paste an EVM private key. The address is saved offline without checking the network.",
+      "placeholder": "Private key",
+      "submit": "Import private key",
+      "working": "Importing…",
+      "success": "Private key imported",
+      "invalid_key": "That private key is invalid."
+    },
+    "manage": {
+      "remove": "Remove",
+      "removed": "EVM account removed",
+      "removed_last": "Wallet reset after removing the last account",
+      "remove_failed": "Could not remove that EVM account",
+      "rename": "Save name",
+      "rename_placeholder": "Account nickname",
+      "renamed": "Account name updated",
+      "rename_failed": "Could not rename that account",
+      "hide": "Hide from selector",
+      "show": "Show in selector",
+      "hidden": "Account hidden from selector",
+      "shown": "Account shown in selector",
+      "hidden_label": "Hidden",
+      "hide_failed": "Could not update account visibility",
+      "discover": "Discover addresses",
+      "discover_working": "Discovering…",
+      "discover_success": "Address discovery finished",
+      "discover_failed": "Could not discover addresses",
+      "discover_offline": "No RPC response. Reconnect and try Discover again.",
+      "add_next": "Add next derived address",
+      "add_next_success": "Next address added",
+      "add_next_failed": "Could not derive the next address"
+    },
+    "network": {
+      "label": "Network",
+      "testnet": "testnet",
+      "provisional": "Sepolia (provisional testnet)"
+    },
+    "balance": {
+      "label": "Balance",
+      "unavailable": "Balance unavailable",
+      "refresh": "Refresh balance"
+    },
+    "receive": {
+      "title": "Receive",
+      "hint": "Share this address to receive {{symbol}} on {{network}}.",
+      "copy": "Copy address",
+      "copied": "Address copied"
+    },
+    "send": {
+      "title": "Send",
+      "to": "Recipient address",
+      "amount": "Amount",
+      "estimate": "Estimate fee",
+      "review": "Review",
+      "confirm": "Confirm send",
+      "fee": "Max fee",
+      "submitted": "Transaction submitted",
+      "no_account": "Select an EVM account first",
+      "invalid_recipient": "That recipient address is invalid",
+      "invalid_amount": "Enter a valid amount",
+      "estimate_failed": "Could not estimate gas. Check the network and try again.",
+      "broadcast_failed": "Broadcast failed: {{msg}}",
+      "unresolved_block": "A previous send is unresolved. Wait for confirmation or check the explorer before sending again."
+    },
+    "pending": {
+      "title": "Pending activity",
+      "empty": "No pending transactions",
+      "status_pending": "Pending",
+      "status_confirmed": "Confirmed",
+      "status_failed": "Failed",
+      "status_unresolved": "Unresolved — nonce used elsewhere",
+      "reconcile": "Refresh status"
+    },
+    "accounts": {
+      "title": "Accounts",
+      "hive": "Hive",
+      "evm": "EVM",
+      "select": "Select account",
+      "active": "Active"
+    },
+    "qr": {
+      "export": "Export EVM accounts",
+      "export_hint": "This QR contains recovery phrases or private keys. Authenticate to reveal it. Scan each page; duplicates are skipped if you rescan.",
+      "import_result": "Imported {{imported}} EVM account(s). Skipped {{skipped}} duplicate(s).",
+      "import_page": "EVM QR page {{index}}/{{total}} imported",
+      "page": "Page {{index}} / {{total}}",
+      "invalid": "That EVM account QR is invalid",
+      "auth_to_show": "Authenticate to show export QR"
+    }
+  },
   "unlock": {
     "enterPIN": "Enter your PIN",
     "authenticate": "Authenticate"
@@ -44,7 +198,12 @@
     "memo": "Memo",
     "key_type": "{{type}} key",
     "using_authorized_account": "Signing using {{authorizedAccount}}'s account",
-    "warning_private_key_in_memo": "Please do not send any sentitive information about your keys in a memo."
+    "warning_private_key_in_memo": "Please do not send any sentitive information about your keys in a memo.",
+    "auth_failed": "Authentication failed",
+    "auth_cancelled": "Authentication cancelled. The key stays hidden.",
+    "pin_prompt": "Enter your PIN to continue",
+    "pin_submit": "Confirm PIN",
+    "export_auth_cancelled": "Authentication cancelled. The export stays hidden."
   },
   "common": {
     "save_image": "Save or share image",
@@ -64,6 +223,7 @@
     "confirm_key_remove": "Please confirm that you want to remove this key from Keychain",
     "confirm_account_remove": "Please confirm that you want to remove this account from Keychain.",
     "confirm": "Confirm",
+    "submit": "Submit",
     "added_account": "Account has been added successfully!",
     "cancel": "Cancel",
     "close": "Close",
@@ -1310,7 +1470,23 @@
     "open_file": "Open File"
   },
   "multichain": {
-    "switch_chain": "Switch Chain"
+    "switch_chain": "Switch Chain",
+    "add_account": "Add account",
+    "export": "Export",
+    "add_hive": "Add Hive account",
+    "add_evm": "Add EVM account",
+    "export_hive_qr": "Export Hive QR",
+    "export_evm_qr": "Export EVM QR",
+    "chose_add_method": "Import or create a Hive account.",
+    "evm_chose_add_method": "Import or create an EVM wallet to use it across all EVM chains",
+    "add_by_keys": "Import by private key",
+    "add_by_auth": "Import through an authorized account",
+    "import_from_qr": "Import from QR",
+    "filter": {
+      "all": "All",
+      "hive": "Hive",
+      "evm": "EVM"
+    }
   },
   "encryption": {
     "save": "We are moving to a new encryption method. Use your biometrics for a faster login.",

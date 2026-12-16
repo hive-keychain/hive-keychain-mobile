@@ -1,4 +1,25 @@
 {
+  "evm": {
+    "mode": {
+      "restore": "Import aus einer Seed-Phrase",
+      "create": "Erstellen Sie eine neue EVM-Wallet",
+      "import": "Von einem privaten Schlüssel importieren"
+    },
+    "add": {
+      "import_seed": "Import aus einer Seed-Phrase",
+      "import_key": "Von einem privaten Schlüssel importieren",
+      "create": "Erstellen Sie eine neue EVM-Wallet",
+      "import_seed_title": "Aus Seed importieren",
+      "import_seed_caption": "Verwenden Sie Ihre 12- oder 24-Wort-Seed-Phrase, um Ihre Konten in Keychain zu importieren",
+      "seed_phrase_label": "Seed-Phrase",
+      "seed_phrase_placeholder": "12- oder 24-Wort-Seed-Phrase, durch Leerzeichen getrennt",
+      "import_key_caption": "Geben Sie den privaten Schlüssel des EVM-Kontos ein, das Sie importieren möchten.",
+      "private_key_label": "Privater Schlüssel",
+      "private_key_placeholder": "Privater Schlüssel",
+      "create_title": "Seed-Phrase erstellen",
+      "create_caption": "Erstellen Sie eine neue Wiederherstellungsphrase und speichern Sie sie an einem Ort, auf den nur Sie Zugriff haben."
+    }
+  },
   "unlock": {
     "enterPIN": "PIN eingeben",
     "authenticate": "Authentifizieren"
@@ -1272,7 +1293,23 @@
     "open_file": "Datei öffnen"
   },
   "multichain": {
-    "switch_chain": "Blockchain wechseln"
+    "switch_chain": "Blockchain wechseln",
+    "add_account": "Konto hinzufügen",
+    "export": "Exportieren",
+    "add_hive": "Hive-Konto hinzufügen",
+    "add_evm": "EVM-Konto hinzufügen",
+    "export_hive_qr": "Hive-QR exportieren",
+    "export_evm_qr": "EVM-QR exportieren",
+    "chose_add_method": "Hive-Konto importieren oder erstellen.",
+    "evm_chose_add_method": "Importiere oder erstelle eine EVM-Wallet, um sie auf allen EVM-Chains zu verwenden",
+    "add_by_keys": "Benutze Keys/Pwd",
+    "add_by_auth": "Autorisiertes Konto verwenden",
+    "import_from_qr": "Aus QR importieren",
+    "filter": {
+      "all": "Alle",
+      "hive": "Hive",
+      "evm": "EVM"
+    }
   },
   "encryption": {
     "save": "Wir wechseln auf eine neue Verschlüsselungsmethode. Verwenden Sie Ihre biometrischen Daten für eine schnellere Anmeldung.",

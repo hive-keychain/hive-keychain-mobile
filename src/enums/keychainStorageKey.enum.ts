@@ -1,5 +1,17 @@
 export enum KeychainStorageKeyEnum {
   ACCOUNTS = 'accounts',
+  /** Encrypted EVM seed/imported sources; same master key as Hive accounts. */
+  EVM_ACCOUNTS = 'evm_accounts',
+  /** Durable native EVM send journal (public metadata only). */
+  EVM_PENDING_TXS = 'evm_pending_txs',
+  /** Last selected EVM address (lowercase). */
+  EVM_ACTIVE_ADDRESS = 'evm_active_address',
+  /** Last selected EVM network chain id. Survives a switch back to Hive. */
+  EVM_ACTIVE_NETWORK = 'evm_active_network',
+  /** Combined Hive + EVM account selector display order. */
+  ACCOUNT_SELECTOR_DISPLAY_ORDER = 'account_selector_display_order',
+  /** One-shot EVM home panel intent from the account selector. */
+  EVM_UI_INTENT = 'evm_ui_intent',
   RPC_LIST = 'rpc',
   CURRENT_RPC = 'current_rpc',
   ACTIVE_ACCOUNT_NAME = 'active_account_name',

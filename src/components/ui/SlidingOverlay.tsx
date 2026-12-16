@@ -24,6 +24,8 @@ type Props = {
   title: string;
   maxHeightPercent?: number;
   minHeightPercent?: number;
+  /** Use a definite sheet height so flex children (list + pinned footer) lay out correctly. */
+  fillHeight?: boolean;
   onDismiss?: () => void;
 };
 
@@ -34,6 +36,7 @@ const SafeSlidingOverlay = ({
   title,
   maxHeightPercent = 0.6,
   minHeightPercent = 0.4,
+  fillHeight = false,
   onDismiss,
 }: Props) => {
   const {theme} = useThemeContext();
@@ -84,6 +87,7 @@ const SafeSlidingOverlay = ({
           {
             maxHeight: height * maxHeightPercent,
             minHeight: height * minHeightPercent,
+            ...(fillHeight ? {height: height * maxHeightPercent} : null),
             marginBottom: Platform.OS === 'ios' ? keyboardHeight : 0,
             backgroundColor: getColors(theme).secondaryCardBgColor,
             borderColor: getColors(theme).quaternaryCardBorderColor,
@@ -97,7 +101,11 @@ const SafeSlidingOverlay = ({
           ]}>
           {translate(title)}
         </Text>
-        {shouldRenderContent ? children : null}
+        {shouldRenderContent ? (
+          <View style={[styles.content, fillHeight && styles.contentFill]}>
+            {children}
+          </View>
+        ) : null}
       </AnimatedView>
     </Modal>
   );
@@ -121,6 +129,15 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     zIndex: 999,
     elevation: 5,
+    flexDirection: 'column',
+  },
+  content: {
+    flexShrink: 1,
+  },
+  contentFill: {
+    flex: 1,
+    minHeight: 0,
+    flexDirection: 'column',
   },
   title: {
     alignSelf: 'center',

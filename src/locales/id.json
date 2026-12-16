@@ -1,4 +1,25 @@
 {
+  "evm": {
+    "mode": {
+      "restore": "Impor dari seed phrase",
+      "create": "Buat dompet EVM baru",
+      "import": "Impor dari kunci pribadi"
+    },
+    "add": {
+      "import_seed": "Impor dari seed phrase",
+      "import_key": "Impor dari kunci pribadi",
+      "create": "Buat dompet EVM baru",
+      "import_seed_title": "Impor dari seed",
+      "import_seed_caption": "Gunakan seed phrase 12 atau 24 kata untuk mengimpor akun Anda ke Keychain",
+      "seed_phrase_label": "Seed phrase",
+      "seed_phrase_placeholder": "Seed phrase 12 atau 24 kata, dipisahkan spasi",
+      "import_key_caption": "Masukkan kunci pribadi akun EVM yang ingin Anda impor.",
+      "private_key_label": "Kunci pribadi",
+      "private_key_placeholder": "Kunci pribadi",
+      "create_title": "Buat seed phrase",
+      "create_caption": "Buat frasa pemulihan baru, lalu simpan di tempat yang hanya bisa Anda akses."
+    }
+  },
   "unlock": {
     "enterPIN": "Masukkan PIN",
     "authenticate": "Autentikasi"
@@ -1272,7 +1293,23 @@
     "open_file": "Buka File"
   },
   "multichain": {
-    "switch_chain": "Pindah chain"
+    "switch_chain": "Pindah chain",
+    "add_account": "Tambah akun",
+    "export": "Ekspor",
+    "add_hive": "Tambah akun Hive",
+    "add_evm": "Tambah akun EVM",
+    "export_hive_qr": "Ekspor QR Hive",
+    "export_evm_qr": "Ekspor QR EVM",
+    "chose_add_method": "Impor atau buat akun Hive.",
+    "evm_chose_add_method": "Impor atau buat dompet EVM untuk menggunakannya di semua chain EVM",
+    "add_by_keys": "Gunakan kunci/kata sandi",
+    "add_by_auth": "Gunakan akun terotorisasi",
+    "import_from_qr": "Impor dari QR",
+    "filter": {
+      "all": "Semua",
+      "hive": "Hive",
+      "evm": "EVM"
+    }
   },
   "encryption": {
     "save": "Sistem enkripsi diperbarui. Gunakan biometrik untuk pengalaman login lebih cepat.",

@@ -8,12 +8,18 @@ Read `docs/MASTER-CONTRACT.md` first. If guidance conflicts, follow:
 2. this file
 3. narrower file-specific rules in `.cursor/rules/`
 
+## Mobile Port
+
+- For work on the extension-to-mobile port, read the [port plan](docs/mobile-port/README.md) and [port agent rules](docs/mobile-port/AGENTS.md) alongside the master contract.
+- Keep the port plan current as decisions are made. Verify the M1 Commons extraction before starting mobile feature work.
+
 ## Working Principles
 
 - Keep changes minimal, cohesive, and directly tied to the request.
 - Prioritize security, correctness, and code quality over speed.
 - Do not add code paths, abstractions, or dependencies without a current need.
 - Do not weaken existing trust boundaries around auth, storage, signing, browser requests, or app configuration.
+- For EVM / multichain parity UI, **match extension user-facing labels** (and their locale strings when available). Do not invent alternate wording.
 
 ## Repo Conventions
 

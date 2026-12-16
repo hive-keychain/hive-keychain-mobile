@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   DefaultTheme,
   NavigationContainer,
@@ -22,17 +23,19 @@ import {getToggleElement} from 'hooks/toggle';
 import MainDrawer from 'navigators/MainDrawer';
 import SignUpStack from 'navigators/SignUp';
 import UnlockStack from 'navigators/Unlock';
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 
 import {ConnectedProps, connect} from 'react-redux';
 import {BottomNavigationComponent} from 'screens/hive/wallet/BottomNavigation.component';
 import Modal from 'screens/Modal';
+import {KeychainStorageKeyEnum} from 'src/enums/keychainStorageKey.enum';
 import {
   DEFAULT_ACCOUNT_HISTORY_RPC_NODE,
   DEFAULT_HE_RPC_NODE,
 } from 'src/interfaces/hiveEngineRpc.interface';
 import {RootState} from 'store';
 import {logScreenView} from 'utils/analytics.utils';
+import {hasEvmAccounts} from 'utils/evm/evm-accounts.utils';
 import {HiveEngineConfigUtils} from 'utils/hiveEngineConfig.utils';
 import {setRpc} from 'utils/hiveLibs.utils';
 import {processQRCodeOp} from 'utils/hiveUri.utils';
@@ -69,11 +72,28 @@ const App = ({
   let navigationRef: React.MutableRefObject<NavigationContainerRef<any>> =
     useRef(null);
   let lastRouteName: string | undefined = undefined;
+  const [hasStoredEvm, setHasStoredEvm] = useState(false);
   useEffect(() => {
     getSettings();
     initApplication();
   }, []);
   const {theme} = useThemeContext();
+
+  // EVM-only wallets clear Redux accounts on lock; detect the encrypted blob so
+  // unlock (not signup) still opens after restart or before lastAccount.has is set.
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(KeychainStorageKeyEnum.EVM_ACCOUNTS).then((value) => {
+      if (!cancelled) {
+        setHasStoredEvm(value != null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasAccounts, auth.mk, accounts.length]);
+
+  const hasWallet = hasAccounts || hasStoredEvm;
 
   const initApplication = async () => {
     HiveEngineConfigUtils.setActiveApi(hiveEngineRpc ?? DEFAULT_HE_RPC_NODE);
@@ -118,7 +138,7 @@ const App = ({
   }, [activeRpc]);
 
   const renderMainNavigator = () => {
-    if (!hasAccounts) {
+    if (!hasWallet) {
       // No accounts, sign up process
       return (
         <Root.Screen
@@ -215,7 +235,8 @@ const App = ({
 
 const mapStateToProps = (state: RootState) => {
   return {
-    hasAccounts: state.lastAccount.has,
+    // Keep unlock/signup gating open when only EVM accounts remain.
+    hasAccounts: state.lastAccount.has || hasEvmAccounts(state),
     auth: state.auth,
     activeRpc: state.settings.rpc,
     accounts: state.accounts,

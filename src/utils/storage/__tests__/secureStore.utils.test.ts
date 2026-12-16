@@ -34,6 +34,55 @@ describe('SecureStoreUtils', () => {
         }),
       );
     });
+
+    it('serializes authenticated reads so they do not overlap', async () => {
+      const order: string[] = [];
+      (SecureStore.getItemAsync as jest.Mock).mockImplementation(
+        async (key: string) => {
+          order.push(`start-${key}`);
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          order.push(`end-${key}`);
+          return key;
+        },
+      );
+
+      const [a, b] = await Promise.all([
+        SecureStoreUtils.getFromSecureStore('a'),
+        SecureStoreUtils.getFromSecureStore('b'),
+      ]);
+
+      expect(a).toBe('a');
+      expect(b).toBe('b');
+      expect(order).toEqual(['start-a', 'end-a', 'start-b', 'end-b']);
+    });
+
+    it('does not serialize unauthenticated reads behind authenticated ones', async () => {
+      const order: string[] = [];
+      (SecureStore.getItemAsync as jest.Mock).mockImplementation(
+        async (key: string, opts?: {requireAuthentication?: boolean}) => {
+          order.push(`start-${key}`);
+          if (opts?.requireAuthentication !== false) {
+            await new Promise((resolve) => setTimeout(resolve, 40));
+          }
+          order.push(`end-${key}`);
+          return key;
+        },
+      );
+
+      await Promise.all([
+        SecureStoreUtils.getFromSecureStore('secure'),
+        SecureStoreUtils.getFromSecureStore('plain', {
+          requireAuthentication: false,
+        }),
+      ]);
+
+      expect(order.indexOf('end-plain')).toBeLessThan(
+        order.indexOf('end-secure'),
+      );
+      expect(order.indexOf('start-plain')).toBeLessThan(
+        order.indexOf('end-secure'),
+      );
+    });
   });
 
   describe('deleteFromSecureStore', () => {

@@ -18,6 +18,9 @@ module.exports = {
     '^utils/(.*)$': '<rootDir>/src/utils/$1',
     '^lists/(.*)$': '<rootDir>/src/lists/$1',
     '^src/(.*)$': '<rootDir>/src/$1',
+    // Local Commons symlink resolves outside node_modules; keep Babel helpers
+    // rooted in the mobile install for Jest.
+    '^@babel/runtime/(.*)$': '<rootDir>/node_modules/@babel/runtime/$1',
     '\\.svg$': '<rootDir>/__mocks__/svgMock.js',
     '^package\\.json$': '<rootDir>/package.json',
   },

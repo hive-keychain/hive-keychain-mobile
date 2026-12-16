@@ -45,6 +45,8 @@ export interface DropdownModalItem {
   label?: string;
   removable?: boolean;
   icon?: React.ReactNode;
+  /** When set, copy uses this instead of `value` (e.g. raw address vs prefixed id). */
+  copyValue?: string;
 }
 interface Props {
   list: DropdownModalItem[];
@@ -73,6 +75,16 @@ interface Props {
   canBeReordered?: boolean;
   onReorder?: (reorderedList: DropdownModalItem[]) => void;
   iconAsText?: boolean;
+  /** Rendered beside search / above the expanded list (e.g. type filters). */
+  overlayHeader?: React.ReactNode;
+  /** Rendered under the expanded list. Pin outside the scroll area when pinOverlayFooter. */
+  overlayFooter?: (helpers: {close: () => void}) => React.ReactNode;
+  /** Keep footer visible under a scrolling list (extension account selector). */
+  pinOverlayFooter?: boolean;
+  /** Card rows with selected highlight (extension account selector). */
+  listItemVariant?: 'default' | 'card';
+  /** Optional per-row manage action (gear). */
+  onManageItem?: (item: DropdownModalItem) => void;
 }
 
 const DropdownModal = ({
@@ -98,6 +110,11 @@ const DropdownModal = ({
   hideLabel,
   canBeReordered,
   onReorder,
+  overlayHeader,
+  overlayFooter,
+  pinOverlayFooter = false,
+  listItemVariant = 'default',
+  onManageItem,
 }: Props) => {
   const dropdownContainerRef = useRef<View>(null);
   const [dropdownPageY, setDropdownPageY] = useState(0);
@@ -106,6 +123,8 @@ const DropdownModal = ({
   const [filteredDropdownList, setFilteredDropdownList] =
     useState<DropdownModalItem[]>(list);
   const [isDragging, setIsDragging] = useState(false);
+  /** Explicit height for DraggableFlatList inside Modal (flex alone often yields 0-height rows). */
+  const [pinnedListHeight, setPinnedListHeight] = useState(0);
   const {theme} = useThemeContext();
   const {width, height} = useWindowDimensions();
 
@@ -118,11 +137,19 @@ const DropdownModal = ({
   );
   useEffect(() => {
     if (searchValue.trim().length > 0) {
+      const needle = searchValue.toLowerCase();
       const tempList = [...list];
       setFilteredDropdownList(
-        tempList.filter((item) =>
-          item.label.toLowerCase().includes(searchValue.toLowerCase()),
-        ),
+        tempList.filter((item) => {
+          const label = (item.label ?? '').toLowerCase();
+          const value = (item.value ?? '').toLowerCase();
+          const copyValue = (item.copyValue ?? '').toLowerCase();
+          return (
+            label.includes(needle) ||
+            value.includes(needle) ||
+            copyValue.includes(needle)
+          );
+        }),
       );
     } else {
       setFilteredDropdownList(list);
@@ -180,8 +207,14 @@ const DropdownModal = ({
   const renderIcons = useCallback(
     (item: DropdownModalItem, drag: any) => {
       const matchingSelected = isItemSelected(selected, item);
+      const actionColor =
+        listItemVariant === 'card' && matchingSelected
+          ? '#fff'
+          : PRIMARY_RED_COLOR;
+      const showTrailing =
+        showSelectedIcon || copyButtonValue || canBeReordered || !!onManageItem;
 
-      return showSelectedIcon || copyButtonValue ? (
+      return showTrailing ? (
         <View
           style={[
             styles.flexRow,
@@ -189,7 +222,7 @@ const DropdownModal = ({
               marginLeft: MIN_SEPARATION_ELEMENTS,
             },
           ]}>
-          {matchingSelected ? (
+          {matchingSelected && listItemVariant !== 'card' ? (
             <View style={{width: 20}}>
               {
                 <Icon
@@ -203,13 +236,34 @@ const DropdownModal = ({
               }
             </View>
           ) : null}
+          {onManageItem && (
+            <Pressable
+              onPress={(e) => {
+                // @ts-ignore
+                e?.stopPropagation?.();
+                onManageItem(item);
+                setIsListExpanded(false);
+              }}
+              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
+              style={{marginLeft: 9, padding: 6}}
+              testID={`dropdown-manage-${item.value}`}>
+              <Icon
+                theme={theme}
+                name={Icons.SETTINGS}
+                width={16}
+                height={16}
+                strokeWidth={2}
+                color={actionColor}
+              />
+            </Pressable>
+          )}
           {copyButtonValue && (
             <Pressable
               onPress={(e) => {
                 // Prevent parent row press
                 // @ts-ignore - stopPropagation may not exist on some RN platforms
                 e?.stopPropagation?.();
-                onHandleCopyValueCb(item.value)();
+                onHandleCopyValueCb(item.copyValue ?? item.value)();
               }}
               hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
               style={{marginLeft: 9, padding: 6}}>
@@ -219,7 +273,7 @@ const DropdownModal = ({
                 width={16}
                 height={16}
                 strokeWidth={2}
-                color={PRIMARY_RED_COLOR}
+                color={actionColor}
               />
             </Pressable>
           )}
@@ -238,7 +292,7 @@ const DropdownModal = ({
                 width={16}
                 height={16}
                 strokeWidth={2}
-                color={PRIMARY_RED_COLOR}
+                color={actionColor}
               />
             </Pressable>
           )}
@@ -252,6 +306,9 @@ const DropdownModal = ({
       theme,
       canBeReordered,
       dragCb,
+      onManageItem,
+      onHandleCopyValueCb,
+      listItemVariant,
     ],
   );
 
@@ -302,13 +359,29 @@ const DropdownModal = ({
       ? ({color: 'white'} as ViewStyle)
       : ({marginLeft: MIN_SEPARATION_ELEMENTS} as ViewStyle);
 
+    const isCard = listItemVariant === 'card';
+    const isSelected = isItemSelected(selected, item);
+    const cardSelected = isCard && isSelected;
+
     return (
-      <View style={[{paddingVertical: 4}]}>
+      <View style={[{paddingVertical: isCard ? 4 : 4}]}>
         <Pressable
           onPress={onHandleSelectedItem.bind(null, item)}
           hitSlop={{top: 10, bottom: 10, left: 8, right: 8}}
-          style={[styles.dropdownItem, bgStyle]}>
-          <View style={[innerContainerStyle, innerContainerBgStyle]}>
+          style={[
+            styles.dropdownItem,
+            isCard && styles.dropdownItemCard,
+            isCard && {
+              borderColor: cardSelected
+                ? PRIMARY_RED_COLOR
+                : getColors(theme).cardBorderColor,
+              backgroundColor: cardSelected
+                ? PRIMARY_RED_COLOR
+                : getColors(theme).secondaryCardBgColor,
+            },
+            !isCard && bgStyle,
+          ]}>
+          <View style={[innerContainerStyle, !isCard && innerContainerBgStyle]}>
             {iconAsText ? (
               <Text style={{fontSize: 16}}>{item.icon}</Text>
             ) : (
@@ -317,10 +390,19 @@ const DropdownModal = ({
             <Text
               style={[
                 inputStyle(theme, width).input,
-                labelTextStyle,
-                {marginLeft: 10},
+                isCard
+                  ? {
+                      marginLeft: 10,
+                      flexShrink: 1,
+                      color: cardSelected
+                        ? '#fff'
+                        : getColors(theme).primaryText,
+                    }
+                  : labelTextStyle,
+                !isCard && {marginLeft: 10},
                 additionalItemLabelTextStyle,
-              ]}>
+              ]}
+              numberOfLines={1}>
               {item.label}
             </Text>
             {item.removable && (
@@ -328,13 +410,17 @@ const DropdownModal = ({
                 theme={theme}
                 name={Icons.REMOVE}
                 onPress={onRemoveCb(item.value)}
-                color={showSelectedBgOnItem ? 'white' : PRIMARY_RED_COLOR}
+                color={
+                  showSelectedBgOnItem || cardSelected
+                    ? 'white'
+                    : PRIMARY_RED_COLOR
+                }
               />
             )}
           </View>
           {typeof item === 'object' ? renderIcons(item, drag) : null}
         </Pressable>
-        {index !== listLength - 1 && (
+        {!isCard && index !== listLength - 1 && (
           <Separator
             additionalLineStyle={{
               borderColor: getCardStyle(theme).borderTopCard.borderColor,
@@ -368,9 +454,12 @@ const DropdownModal = ({
       filteredDropdownList: DropdownModalItem[];
       [key: string]: any;
     }) => {
+      const listStyle = props.style;
+      const containerStyle = props.containerStyle;
       if (canBeReordered) {
         return (
-          <GestureHandlerRootView style={{flexShrink: 1}}>
+          <GestureHandlerRootView
+            style={containerStyle ?? {flex: 1, minHeight: 0}}>
             <DraggableFlatList
               {...props}
               activationDistance={16}
@@ -378,6 +467,8 @@ const DropdownModal = ({
               data={filteredDropdownList}
               renderItem={renderDraggableItem}
               keyExtractor={(item) => item.value}
+              style={listStyle}
+              containerStyle={containerStyle}
             />
           </GestureHandlerRootView>
         );
@@ -390,6 +481,7 @@ const DropdownModal = ({
           renderItem={renderFlatItem}
           keyExtractor={(item) => item.value}
           keyboardShouldPersistTaps="always"
+          style={listStyle}
         />
       );
     },
@@ -552,52 +644,133 @@ const DropdownModal = ({
           setShowOverlay={(isOpen) => {
             setIsListExpanded(isOpen);
             if (!isOpen) {
-              onReorder?.([...filteredDropdownList]);
+              setPinnedListHeight(0);
+              // Only persist order when the visible list is a full reorderable set.
+              if (
+                filteredDropdownList.length > 0 &&
+                filteredDropdownList.length === list.length
+              ) {
+                onReorder?.([...filteredDropdownList]);
+              }
             }
           }}
-          title={dropdownTitle}>
-          {enableSearch && (
-            <CustomSearchBar
-              theme={theme}
-              value={searchValue}
-              onChangeText={(text) => setSearchValue(text)}
-              additionalContainerStyle={styles.searchContainer}
-            />
+          title={dropdownTitle}
+          maxHeightPercent={overlayFooter ? 0.75 : 0.6}
+          fillHeight={pinOverlayFooter}>
+          {(enableSearch || overlayHeader) && (
+            <View style={styles.filtersRow}>
+              {enableSearch && (
+                <CustomSearchBar
+                  theme={theme}
+                  value={searchValue}
+                  onChangeText={(text) => setSearchValue(text)}
+                  additionalContainerStyle={[
+                    styles.searchContainer,
+                    styles.searchInFiltersRow,
+                  ]}
+                />
+              )}
+              {overlayHeader}
+            </View>
           )}
-          <PossiblyDraggableFlatList
-            canBeReordered={canBeReordered}
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="always"
-            scrollEnabled={true}
-            initialNumToRender={12}
-            maxToRenderPerBatch={12}
-            windowSize={7}
-            ListHeaderComponent={<Separator />}
-            ListFooterComponent={<Separator height={50} />}
-            ListEmptyComponent={
-              <View
-                style={[
-                  {
-                    flexGrow: 1,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginTop: 16,
-                  },
-                ]}>
-                <Text style={[inputStyle(theme, width).label]}>
-                  {translate('wallet.operations.token_settings.empty_results')}
-                </Text>
-              </View>
+          <View
+            style={
+              pinOverlayFooter ? styles.listAreaPinned : styles.listArea
             }
-            data={filteredDropdownList}
-            filteredDropdownList={filteredDropdownList}
-            scrollToOverflowEnabled
-            onDragEnd={({data}) => {
-              setFilteredDropdownList([...data]);
-            }}
-            renderDraggableItem={renderDraggableItem}
-            renderFlatItem={renderFlatItem}
-          />
+            onLayout={(event) => {
+              if (!pinOverlayFooter) return;
+              const next = Math.floor(event.nativeEvent.layout.height);
+              if (next > 0 && next !== pinnedListHeight) {
+                setPinnedListHeight(next);
+              }
+            }}>
+            <PossiblyDraggableFlatList
+              canBeReordered={canBeReordered}
+              keyboardDismissMode="on-drag"
+              keyboardShouldPersistTaps="always"
+              scrollEnabled={true}
+              initialNumToRender={12}
+              maxToRenderPerBatch={12}
+              windowSize={7}
+              style={
+                pinOverlayFooter
+                  ? {
+                      height:
+                        pinnedListHeight > 0
+                          ? pinnedListHeight
+                          : Math.max(220, Math.floor(height * 0.45)),
+                    }
+                  : undefined
+              }
+              containerStyle={
+                pinOverlayFooter
+                  ? {
+                      height:
+                        pinnedListHeight > 0
+                          ? pinnedListHeight
+                          : Math.max(220, Math.floor(height * 0.45)),
+                    }
+                  : undefined
+              }
+              contentContainerStyle={
+                filteredDropdownList.length === 0
+                  ? {flexGrow: 1}
+                  : {paddingBottom: 4}
+              }
+              ListHeaderComponent={
+                listItemVariant === 'card' ? null : <Separator />
+              }
+              ListFooterComponent={
+                pinOverlayFooter ? (
+                  <Separator height={12} />
+                ) : (
+                  <View>
+                    <Separator height={16} />
+                    {overlayFooter?.({
+                      close: () => setIsListExpanded(false),
+                    })}
+                    <Separator height={24} />
+                  </View>
+                )
+              }
+              ListEmptyComponent={
+                <View
+                  style={[
+                    {
+                      flexGrow: 1,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginTop: 16,
+                    },
+                  ]}>
+                  <Text style={[inputStyle(theme, width).label]}>
+                    {translate('wallet.operations.token_settings.empty_results')}
+                  </Text>
+                </View>
+              }
+              data={filteredDropdownList}
+              filteredDropdownList={filteredDropdownList}
+              scrollToOverflowEnabled
+              onDragEnd={({data}) => {
+                setFilteredDropdownList([...data]);
+              }}
+              renderDraggableItem={renderDraggableItem}
+              renderFlatItem={renderFlatItem}
+            />
+          </View>
+          {pinOverlayFooter && overlayFooter ? (
+            <View style={styles.pinnedFooter}>
+              <Separator
+                additionalLineStyle={{
+                  borderColor: getColors(theme).cardBorderColor,
+                }}
+                height={0}
+              />
+              {overlayFooter({
+                close: () => setIsListExpanded(false),
+              })}
+            </View>
+          ) : null}
         </SlidingOverlay>
       ) : null}
     </>
@@ -650,6 +823,39 @@ const getStyles = (
       alignItems: 'center',
       marginBottom: 6,
       marginTop: 6,
+    },
+    dropdownItemCard: {
+      marginBottom: 4,
+      marginTop: 4,
+      minHeight: 44,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      borderWidth: 1,
+      borderRadius: 16,
+    },
+    filtersRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      columnGap: 10,
+      marginBottom: 8,
+      flexShrink: 0,
+    },
+    searchInFiltersRow: {
+      flex: 1,
+      minWidth: 0,
+      marginBottom: 0,
+      height: 40,
+    },
+    listArea: {
+      flexShrink: 1,
+    },
+    listAreaPinned: {
+      flex: 1,
+      minHeight: 0,
+    },
+    pinnedFooter: {
+      flexShrink: 0,
+      paddingTop: 4,
     },
     smallerText: {
       fontSize: 12,

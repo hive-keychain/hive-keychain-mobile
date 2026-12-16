@@ -119,6 +119,7 @@ import {
 import {loadAccount} from '../hive';
 import {KeyTypes} from '../interfaces';
 import {showModal} from '../message';
+import {FORGET_ACCOUNT} from '../types';
 
 describe('accounts actions', () => {
   const mockDispatch = jest.fn();
@@ -279,14 +280,15 @@ describe('accounts actions', () => {
   });
 
   describe('forgetAccount - edge cases', () => {
-    it('should call forgetAccounts when last account is removed', async () => {
+    it('should call forgetAccounts when last Hive account is removed and no EVM remains', async () => {
       const thunk = forgetAccount('user1');
       const getStateWithOneAccount = jest.fn(() => ({
         auth: {mk: 'masterkey'},
         accounts: [{name: 'user1', keys: {}}],
+        evmAccounts: [],
       }));
       await thunk(mockDispatch, getStateWithOneAccount, undefined);
-      // When last account is removed, forgetAccounts thunk is dispatched
+      // When last account across both wallets is removed, forgetAccounts thunk is dispatched
       expect(mockDispatch).toHaveBeenCalled();
       // forgetAccounts is a thunk, so it will be dispatched as a function
       // We need to execute it to verify it clears storage
@@ -297,6 +299,31 @@ describe('accounts actions', () => {
         await forgetAccountsThunk(mockDispatch, getStateWithOneAccount);
         expect(EncryptedStorageUtils.clearEncryptedStorage).toHaveBeenCalled();
       }
+    });
+
+    it('should keep the wallet when last Hive account is removed but EVM remains', async () => {
+      const thunk = forgetAccount('user1');
+      const getStateWithEvm = jest.fn(() => ({
+        auth: {mk: 'masterkey'},
+        accounts: [{name: 'user1', keys: {}}],
+        evmAccounts: [{address: '0xabc'}],
+      }));
+      await thunk(mockDispatch, getStateWithEvm, undefined);
+
+      expect(EncryptedStorageUtils.saveOnEncryptedStorage).toHaveBeenCalledWith(
+        expect.any(String),
+        {list: []},
+        'masterkey',
+      );
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: FORGET_ACCOUNT,
+        payload: {name: 'user1'},
+      });
+      expect(WidgetUtils.removeAccountBalanceList).toHaveBeenCalledWith(
+        'user1',
+      );
+      expect(EncryptedStorageUtils.clearEncryptedStorage).not.toHaveBeenCalled();
+      expect(SecureStoreUtils.clearSecureStore).not.toHaveBeenCalled();
     });
   });
 

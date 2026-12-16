@@ -1,4 +1,25 @@
 {
+  "evm": {
+    "mode": {
+      "restore": "Importer depuis une seed phrase",
+      "create": "Créer un nouveau portefeuille EVM",
+      "import": "Importer depuis une clé privée"
+    },
+    "add": {
+      "import_seed": "Importer depuis une seed phrase",
+      "import_key": "Importer depuis une clé privée",
+      "create": "Créer un nouveau portefeuille EVM",
+      "import_seed_title": "Importer depuis une seed",
+      "import_seed_caption": "Utilisez votre seed phrase de 12 ou 24 mots pour importer vos comptes dans Keychain",
+      "seed_phrase_label": "Seed phrase",
+      "seed_phrase_placeholder": "Seed phrase de 12 ou 24 mots, séparés par des espaces",
+      "import_key_caption": "Entrez la clé privée du compte EVM que vous souhaitez importer.",
+      "private_key_label": "Clé privée",
+      "private_key_placeholder": "Clé privée",
+      "create_title": "Créer une seed phrase",
+      "create_caption": "Créez une nouvelle phrase de récupération, puis enregistrez-la dans un endroit auquel vous seul pouvez accéder."
+    }
+  },
   "unlock": {
     "enterPIN": "Entrez votre code PIN",
     "authenticate": "S'authentifier"
@@ -1272,7 +1293,23 @@
     "open_file": "Ouvrir un fichier"
   },
   "multichain": {
-    "switch_chain": "Changer de chaîne"
+    "switch_chain": "Changer de chaîne",
+    "add_account": "Ajouter un compte",
+    "export": "Exporter",
+    "add_hive": "Ajouter un compte Hive",
+    "add_evm": "Ajouter un compte EVM",
+    "export_hive_qr": "Exporter le QR Hive",
+    "export_evm_qr": "Exporter le QR EVM",
+    "chose_add_method": "Importer ou créer un compte Hive.",
+    "evm_chose_add_method": "Importez ou créez un portefeuille EVM pour l'utiliser sur toutes les chaînes EVM",
+    "add_by_keys": "Utiliser une clé/pwd",
+    "add_by_auth": "Utiliser un compte autorisé",
+    "import_from_qr": "Importer depuis un QR",
+    "filter": {
+      "all": "Tous",
+      "hive": "Hive",
+      "evm": "EVM"
+    }
   },
   "encryption": {
     "save": "On passe à une nouvelle méthode de chiffrement. Utilise la biométrie pour te connecter plus rapidement.",

@@ -1,4 +1,25 @@
 {
+  "evm": {
+    "mode": {
+      "restore": "Importar de uma seed phrase",
+      "create": "Crie uma nova carteira EVM",
+      "import": "Importar de uma chave privada"
+    },
+    "add": {
+      "import_seed": "Importar de uma seed phrase",
+      "import_key": "Importar de uma chave privada",
+      "create": "Crie uma nova carteira EVM",
+      "import_seed_title": "Importar da seed",
+      "import_seed_caption": "Use a sua seed phrase de 12 ou 24 palavras para importar as suas contas no Keychain",
+      "seed_phrase_label": "Seed phrase",
+      "seed_phrase_placeholder": "Seed phrase de 12 ou 24 palavras, separadas por espaços",
+      "import_key_caption": "Introduza a chave privada da conta EVM que pretende importar.",
+      "private_key_label": "Chave privada",
+      "private_key_placeholder": "Chave privada",
+      "create_title": "Criar seed phrase",
+      "create_caption": "Crie uma nova frase de recuperação e guarde-a num local a que só você possa aceder."
+    }
+  },
   "unlock": {
     "enterPIN": "Digite o seu PIN",
     "authenticate": "Autenticar"
@@ -1271,7 +1292,23 @@
     "open_file": "Abrir Arquivo"
   },
   "multichain": {
-    "switch_chain": "Trocar Rede"
+    "switch_chain": "Trocar Rede",
+    "add_account": "Adicionar conta",
+    "export": "Exportar",
+    "add_hive": "Adicionar conta Hive",
+    "add_evm": "Adicionar conta EVM",
+    "export_hive_qr": "Exportar QR Hive",
+    "export_evm_qr": "Exportar QR EVM",
+    "chose_add_method": "Importe ou crie uma conta Hive.",
+    "evm_chose_add_method": "Importe ou crie uma carteira EVM para usá-la em todas as chains EVM",
+    "add_by_keys": "Usar chaves/senhas",
+    "add_by_auth": "Usar conta autorizada",
+    "import_from_qr": "Importar de QR",
+    "filter": {
+      "all": "Todos",
+      "hive": "Hive",
+      "evm": "EVM"
+    }
   },
   "encryption": {
     "save": "Estamos mudando para um novo método de criptografia. Use sua biometria para acessar mais rapidamente.",

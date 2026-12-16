@@ -1,4 +1,25 @@
 {
+  "evm": {
+    "mode": {
+      "restore": "Importar desde una frase inicial",
+      "create": "Crea una nueva billetera EVM",
+      "import": "Importar desde una clave privada"
+    },
+    "add": {
+      "import_seed": "Importar desde una frase inicial",
+      "import_key": "Importar desde una clave privada",
+      "create": "Crea una nueva billetera EVM",
+      "import_seed_title": "Importar desde seed",
+      "import_seed_caption": "Usa tu frase semilla de 12 o 24 palabras para importar tus cuentas en Keychain",
+      "seed_phrase_label": "Frase semilla",
+      "seed_phrase_placeholder": "Frase semilla de 12 o 24 palabras, separadas por espacios",
+      "import_key_caption": "Introduce la clave privada de la cuenta EVM que quieres importar.",
+      "private_key_label": "Clave privada",
+      "private_key_placeholder": "Clave privada",
+      "create_title": "Crear frase semilla",
+      "create_caption": "Crea una nueva frase de recuperación y guárdala en un lugar al que solo tú puedas acceder."
+    }
+  },
   "unlock": {
     "enterPIN": "Introduce tu PIN",
     "authenticate": "Autenticarse"
@@ -1271,7 +1292,23 @@
     "open_file": "Abrir archivo"
   },
   "multichain": {
-    "switch_chain": "Cambiar blockchain"
+    "switch_chain": "Cambiar blockchain",
+    "add_account": "Agregar cuenta",
+    "export": "Exportar",
+    "add_hive": "Agregar cuenta Hive",
+    "add_evm": "Agregar cuenta EVM",
+    "export_hive_qr": "Exportar QR de Hive",
+    "export_evm_qr": "Exportar QR de EVM",
+    "chose_add_method": "Importa o crea una cuenta Hive.",
+    "evm_chose_add_method": "Importa o crea una cartera EVM para usarla en todas las redes EVM",
+    "add_by_keys": "Usar llaves/pwd",
+    "add_by_auth": "Usar cuenta autorizada",
+    "import_from_qr": "Importar desde QR",
+    "filter": {
+      "all": "Todos",
+      "hive": "Hive",
+      "evm": "EVM"
+    }
   },
   "encryption": {
     "save": "Nos estamos moviendo a un nuevo método de cifrado. Utilice su biometría para un acceso más rápido.",

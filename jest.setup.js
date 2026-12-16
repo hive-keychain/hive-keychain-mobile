@@ -41,6 +41,10 @@ jest.mock('expo-linking', () => ({
 jest.mock('react-native-root-toast', () => ({
   show: jest.fn(),
   hide: jest.fn(),
+  durations: {
+    SHORT: 2000,
+    LONG: 3500,
+  },
 }));
 
 jest.mock('@react-native-cookies/cookies', () => ({
@@ -85,13 +89,17 @@ jest.mock('react-native-view-shot', () => ({
   releaseCapture: jest.fn(),
 }));
 
-jest.mock('expo-file-system/legacy', () => ({
-  documentDirectory: 'file:///docs/',
-  getInfoAsync: jest.fn(async () => ({exists: false})),
-  makeDirectoryAsync: jest.fn(async () => undefined),
-  copyAsync: jest.fn(async () => undefined),
-  deleteAsync: jest.fn(async () => undefined),
-}));
+jest.mock(
+  'expo-file-system/legacy',
+  () => ({
+    documentDirectory: 'file:///docs/',
+    getInfoAsync: jest.fn(async () => ({exists: false})),
+    makeDirectoryAsync: jest.fn(async () => undefined),
+    copyAsync: jest.fn(async () => undefined),
+    deleteAsync: jest.fn(async () => undefined),
+  }),
+  {virtual: true},
+);
 
 // -----------------------------------------
 // Firebase

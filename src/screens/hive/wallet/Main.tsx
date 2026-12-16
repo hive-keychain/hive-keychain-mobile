@@ -14,8 +14,10 @@ import {
 import {loadTokens, loadTokensMarket} from 'actions/index';
 import {updateNavigationActiveScreen} from 'actions/navigation';
 import HiveEngineLogo from 'assets/images/hive/hive-engine.svg';
+import EvmNetworkSelector from 'components/evm/EvmNetworkSelector';
+import EvmWalletHome from 'components/evm/EvmWalletHome';
 import CustomSearchBar from 'components/form/CustomSearchBar';
-import UserDropdown from 'components/form/UserDropdown';
+import MultichainAccountSelector from 'components/form/MultichainAccountSelector';
 import AccountValue from 'components/hive/AccountValue';
 import CurrencyToken from 'components/hive/CurrencyToken';
 import EngineTokenDisplay from 'components/hive/EngineTokenDisplay';
@@ -57,6 +59,7 @@ import {
 } from 'react-native';
 import {EdgeInsets, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ConnectedProps, connect} from 'react-redux';
+import {Chain, useChainContext} from 'src/context/multichain.context';
 import {Theme, useThemeContext} from 'src/context/theme.context';
 import {BottomBarLink} from 'src/enums/bottomBarLink.enum';
 import {Icons} from 'src/enums/icons.enum';
@@ -110,6 +113,7 @@ const Main = ({
   rpc,
   hiveEngineRpcError,
 }: PropsFromRedux & {navigation: WalletNavigation}) => {
+  const {chain} = useChainContext();
   const {theme} = useThemeContext();
   const {width, height} = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -404,6 +408,35 @@ const Main = ({
     );
   };
 
+  if (chain === Chain.EVM) {
+    return (
+      <WalletPage>
+        <View style={styles.evmPage}>
+          <Separator height={TOP_CONTAINER_SEPARATION} />
+          <View style={[styles.headerMenu]}>
+            <DrawerButton navigation={navigation as any} theme={theme} />
+            <View style={[styles.innerHeader]}>
+              <EvmNetworkSelector />
+              <View style={styles.marginRight}>
+                <MultichainAccountSelector
+                  dropdownIconScaledSize={styles.smallIcon}
+                  additionalDropdowContainerStyle={styles.userdropdown}
+                  additionalMainContainerDropdown={styles.dropdownContainer}
+                  additionalOverlayStyle={styles.dropdownOverlay}
+                  additionalListExpandedContainerStyle={
+                    styles.dropdownExpandedContainer
+                  }
+                />
+              </View>
+            </View>
+          </View>
+          <Separator />
+          <EvmWalletHome />
+        </View>
+      </WalletPage>
+    );
+  }
+
   return (
     <WalletPage
       additionalBgSvgImageStyle={
@@ -422,16 +455,14 @@ const Main = ({
                 <Notifications />
                 <Claim theme={theme} />
                 <View style={styles.marginRight}>
-                  <UserDropdown
+                  <MultichainAccountSelector
                     dropdownIconScaledSize={styles.smallIcon}
                     additionalDropdowContainerStyle={styles.userdropdown}
                     additionalMainContainerDropdown={styles.dropdownContainer}
                     additionalOverlayStyle={styles.dropdownOverlay}
-                    canBeReordered
                     additionalListExpandedContainerStyle={
                       styles.dropdownExpandedContainer
                     }
-                    copyButtonValue
                   />
                 </View>
               </View>
@@ -723,6 +754,9 @@ const getDimensionedStyles = (
         theme === Theme.LIGHT ? NEUTRAL_WHITE_COLOR : DARKBLUELIGHTER,
       borderRadius: 11,
       paddingHorizontal: 6,
+    },
+    evmPage: {
+      flex: 1,
     },
   });
 

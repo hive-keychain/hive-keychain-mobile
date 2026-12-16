@@ -435,6 +435,25 @@ describe('hiveUri.utils', () => {
         await processQRCodeOp(HiveUriOpType.op, mockDecoded as any);
         expect(saveRequestedOperation).toHaveBeenCalled();
       });
+
+      it('should toast when unlocked with only EVM accounts', async () => {
+        const Toast = require('react-native-root-toast');
+        mockStore.getState.mockReturnValue({
+          accounts: [],
+          auth: {mk: 'master-key'},
+          evmAccounts: [{address: '0xabc', seedId: 0, id: 0, path: "m/44'/60'/0'/0/0"}],
+          activeAccount: {name: undefined},
+        });
+        const mockDecoded = {
+          params: {signer: 'user1'},
+          tx: {
+            operations: [['transfer', {from: 'user1', to: 'user2', amount: '1 HIVE'}]],
+          },
+        };
+        await processQRCodeOp(HiveUriOpType.op, mockDecoded as any);
+        expect(saveRequestedOperation).not.toHaveBeenCalled();
+        expect(Toast.show).toHaveBeenCalled();
+      });
     });
 
     describe('callback handling', () => {

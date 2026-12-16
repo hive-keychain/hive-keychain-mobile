@@ -87,6 +87,16 @@ export const handleUrl = async (url: string, qr: boolean = false) => {
     } catch (error) {
       console.log('Error processing add account link', {error});
     }
+  } else if (url.startsWith('keychain://add_evm_accounts=')) {
+    try {
+      if (qr) {
+        goBack();
+      }
+      const {importEvmAccountQrUrl} = await import('actions/evmWallet');
+      store.dispatch<any>(importEvmAccountQrUrl(url));
+    } catch (error) {
+      console.log('Error processing EVM account QR', {error});
+    }
   } else {
     // Unrecognized URL scheme for Keychain, ignore
   }

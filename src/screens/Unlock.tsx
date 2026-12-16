@@ -27,15 +27,20 @@ const Unlock = ({
   const {theme} = useThemeContext();
 
   useEffect(() => {
+    let cancelled = false;
+
     AsyncStorage.multiGet([
       KeychainStorageKeyEnum.ACCOUNT_STORAGE_VERSION,
       KeychainStorageKeyEnum.IS_BIOMETRICS_LOGIN_ENABLED,
     ]).then(async ([accountStorageVersion, isBiometricsLoginEnabled]) => {
+      if (cancelled) return;
+
       const version = parseInt(accountStorageVersion[1] ?? '0', 10);
       const biometricsEnabled = isBiometricsLoginEnabled[1] === 'true';
       if (version >= 2 && biometricsEnabled && !ignoreNextBiometrics) {
         const biometricsStatus =
           await StorageUtils.requireBiometricsLoginIOS('encryption.retrieve');
+        if (cancelled) return;
         if (biometricsStatus !== BiometricsLoginStatus.ENABLED) {
           console.log('isBiometricsLoginEnabled', biometricsStatus);
           AsyncStorage.setItem(
@@ -46,10 +51,11 @@ const Unlock = ({
         }
 
         const secureValue = await AuthUtils.getMasterKey(true);
-        if (!secureValue) return;
+        if (cancelled || !secureValue) return;
 
         if (version >= 3) {
           const fallbackMasterKey = await AuthUtils.getMasterKey(false);
+          if (cancelled) return;
           const masterKey = fallbackMasterKey ?? secureValue;
           if (!masterKey) return;
 
@@ -61,6 +67,7 @@ const Unlock = ({
           if (secureValue !== masterKey) {
             console.log('[auth] secure master key mismatch, refreshing');
             await AuthUtils.persistMasterKey(masterKey, true);
+            if (cancelled) return;
           }
 
           unlock(masterKey);
@@ -68,7 +75,7 @@ const Unlock = ({
         }
 
         const legacyAccounts = await StorageUtils.getAccounts(secureValue);
-        if (!legacyAccounts || !legacyAccounts.list) return;
+        if (cancelled || !legacyAccounts || !legacyAccounts.list) return;
 
         const masterKey = await AuthUtils.ensureMasterKey();
         await AuthUtils.persistPinSecret(secureValue);
@@ -77,9 +84,14 @@ const Unlock = ({
           masterKey,
           legacyAccounts,
         );
+        if (cancelled) return;
         unlock(masterKey);
       }
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleUnlockWithPin = (pin: string, callback?: (unsafe?: boolean) => void) =>

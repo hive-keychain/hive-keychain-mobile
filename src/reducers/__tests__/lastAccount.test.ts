@@ -4,6 +4,7 @@ import {
   FORGET_ACCOUNT,
   FORGET_ACCOUNTS,
   ACTIVE_ACCOUNT,
+  INIT_EVM_ACCOUNTS,
 } from 'actions/types';
 
 // Mock redux-persist
@@ -31,6 +32,23 @@ describe('lastAccount reducer', () => {
     };
     const result = lastAccountReducer(initialState, action);
     expect(result.has).toBe(true);
+  });
+
+  it('sets has when EVM accounts are initialized', () => {
+    const result = lastAccountReducer(initialState, {
+      type: INIT_EVM_ACCOUNTS,
+      payload: {accounts: [{address: '0xabc'}]},
+    });
+    expect(result.has).toBe(true);
+  });
+
+  it('keeps has unchanged when EVM init is empty', () => {
+    const state = {has: true, name: 'alice'};
+    const result = lastAccountReducer(state, {
+      type: INIT_EVM_ACCOUNTS,
+      payload: {accounts: []},
+    });
+    expect(result).toEqual(state);
   });
 
   it('should handle FORGET_ACCOUNTS', () => {

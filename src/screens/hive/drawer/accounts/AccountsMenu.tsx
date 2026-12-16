@@ -19,7 +19,7 @@ const Accounts = () => {
       <MenuItem
         labelTranslationKey={'navigation.add_account'}
         theme={theme}
-        onPress={() => navigate('AddAccountFromWalletScreen')}
+        onPress={() => navigate('AddAccountChooserScreen')}
         iconImage={<Icon name={Icons.ADD_ACCOUNT} color={PRIMARY_RED_COLOR} />}
         drawBottomLine={true}
       />

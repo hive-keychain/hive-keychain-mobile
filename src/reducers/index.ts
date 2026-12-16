@@ -2,6 +2,7 @@ import {combineReducers} from 'redux';
 import accountValueDisplay from './accountValueDisplay';
 import accounts from './accounts';
 import activeAccount from './activeAccount';
+import activeEvm from './activeEvm';
 import auth from './auth';
 import browser from './browser';
 import colors from './colors';
@@ -9,6 +10,8 @@ import conversions from './conversions';
 import currencyPrices from './currencyPrices';
 import delegations from './delegations';
 import ecosystem from './ecosystem';
+import evmAccounts from './evmAccounts';
+import evmPending from './evmPending';
 import floatingBar from './floatingBar';
 import properties from './globalProperties';
 import historyFilters from './historyFilters';
@@ -33,6 +36,9 @@ import userTokens from './userTokens';
 export default combineReducers({
   auth,
   accounts,
+  evmAccounts,
+  activeEvm,
+  evmPending,
   lastAccount,
   activeAccount,
   properties,

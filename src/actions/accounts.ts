@@ -1,8 +1,13 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {loadAccount} from 'actions/hive';
 import Toast from 'react-native-root-toast';
 import {KeychainStorageKeyEnum} from 'src/enums/keychainStorageKey.enum';
 import {MessageModalType} from 'src/enums/messageModal.enum';
 import {AppThunk} from 'src/hooks/redux';
+import {
+  getEvmAccountCount,
+  isLastKeychainAccount,
+} from 'utils/evm/evm-accounts.utils';
 import validateKeys from 'utils/keyValidation.utils';
 import {translate} from 'utils/localize';
 import {goBack, navigate, resetStackAndNavigate} from 'utils/navigation.utils';
@@ -87,6 +92,10 @@ export const forgetAccounts = (): AppThunk => async (dispatch) => {
   // Clear persisted data across all storage backends
   await EncryptedStorageUtils.clearEncryptedStorage();
   await SecureStoreUtils.clearSecureStore();
+  await AsyncStorage.multiRemove([
+    KeychainStorageKeyEnum.EVM_PENDING_TXS,
+    KeychainStorageKeyEnum.EVM_ACTIVE_ADDRESS,
+  ]);
   dispatch({
     type: FORGET_ACCOUNTS,
   });
@@ -96,24 +105,29 @@ export const forgetAccounts = (): AppThunk => async (dispatch) => {
 export const forgetAccount =
   (username: string): AppThunk =>
   async (dispatch, getState) => {
-    const mk = getState().auth.mk;
-    const previousAccounts = getState().accounts;
+    const state = getState();
+    const mk = state.auth.mk;
+    const previousAccounts = state.accounts;
     const accounts = previousAccounts.filter((e) => e.name !== username);
-    if (accounts.length) {
-      await EncryptedStorageUtils.saveOnEncryptedStorage(
-        KeychainStorageKeyEnum.ACCOUNTS,
-        {list: accounts},
-        mk,
-      );
-      const action: ActionPayload<AccountsPayload> = {
-        type: FORGET_ACCOUNT,
-        payload: {name: username},
-      };
-      dispatch(action);
-      await WidgetUtils.removeAccountBalanceList(username);
-    } else {
+    // Mirror the extension: only wipe when Hive and EVM are both empty.
+    if (
+      isLastKeychainAccount(accounts.length, getEvmAccountCount(state))
+    ) {
       dispatch(forgetAccounts());
+      return;
     }
+
+    await EncryptedStorageUtils.saveOnEncryptedStorage(
+      KeychainStorageKeyEnum.ACCOUNTS,
+      {list: accounts},
+      mk,
+    );
+    const action: ActionPayload<AccountsPayload> = {
+      type: FORGET_ACCOUNT,
+      payload: {name: username},
+    };
+    dispatch(action);
+    await WidgetUtils.removeAccountBalanceList(username);
   };
 
 export const forgetKey =

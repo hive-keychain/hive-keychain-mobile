@@ -1,10 +1,41 @@
 import * as SecureStore from 'expo-secure-store';
-import { KeychainStorageKeyEnum } from 'src/enums/keychainStorageKey.enum';
-import { translate } from '../localize';
+import {KeychainStorageKeyEnum} from 'src/enums/keychainStorageKey.enum';
+import {translate} from '../localize';
 
 type SecureStoreOptions = {
   requireAuthentication?: boolean;
   authenticationPrompt?: string;
+};
+
+/**
+ * Android rejects overlapping SecureStore biometric prompts with
+ * "Authentication is already in progress". Serialize authenticated ops.
+ */
+let authenticatedGate: Promise<unknown> = Promise.resolve();
+
+const withAuthenticatedSerialization = async <T>(
+  requireAuthentication: boolean,
+  operation: () => Promise<T>,
+): Promise<T> => {
+  if (!requireAuthentication) {
+    return operation();
+  }
+
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const previous = authenticatedGate;
+  authenticatedGate = previous.then(
+    () => next,
+    () => next,
+  );
+  await previous.catch(() => undefined);
+  try {
+    return await operation();
+  } finally {
+    release();
+  }
 };
 
 const buildOptions = (
@@ -36,10 +67,10 @@ const saveOnSecureStore = async (
   title: string,
   options?: SecureStoreOptions,
 ) => {
-  await SecureStore.setItemAsync(
-    radix,
-    string,
-    buildOptions(radix, title, options),
+  const storeOptions = buildOptions(radix, title, options);
+  await withAuthenticatedSerialization(
+    storeOptions.requireAuthentication,
+    () => SecureStore.setItemAsync(radix, string, storeOptions),
   );
 };
 
@@ -48,9 +79,10 @@ const getFromSecureStore = async (
   options?: SecureStoreOptions,
   title: string = 'encryption.retrieve',
 ) => {
-  return await SecureStore.getItemAsync(
-    radix,
-    buildOptions(radix, title, options),
+  const storeOptions = buildOptions(radix, title, options);
+  return withAuthenticatedSerialization(
+    storeOptions.requireAuthentication,
+    () => SecureStore.getItemAsync(radix, storeOptions),
   );
 };
 

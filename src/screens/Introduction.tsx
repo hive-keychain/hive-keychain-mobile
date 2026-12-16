@@ -193,16 +193,14 @@ const Introduction = ({navigation}: IntroductionNavProp) => {
 
         <View style={[{height: 120, justifyContent: 'flex-end'}]}>
           {currentStep === 2 ? (
-            <>
-              <EllipticButton
-                title={translate('common.lets_go')}
-                onPress={() => {
-                  navigation.navigate('SignupScreen');
-                }}
-                style={styles.outlineButton}
-                additionalTextStyle={styles.textOutLineButton}
-              />
-            </>
+            <EllipticButton
+              title={translate('common.lets_go')}
+              onPress={() => {
+                navigation.navigate('SignupScreen');
+              }}
+              style={styles.outlineButton}
+              additionalTextStyle={styles.textOutLineButton}
+            />
           ) : (
             <EllipticButton
               title={translate('common.next')}

@@ -72,6 +72,7 @@ import {INIT_ACCOUNTS, LOCK, SIGN_UP, UNLOCK} from '../types';
 describe('actions/index', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (AsyncStorage.getItem as jest.Mock).mockResolvedValue(null);
   });
 
   it('should export action creators', () => {

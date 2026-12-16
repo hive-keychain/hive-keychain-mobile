@@ -14,6 +14,7 @@ import hiveTx from 'hive-tx';
 import {DecodeResult, resolveCallback} from 'hive-uri';
 import React from 'react';
 import {Linking} from 'react-native';
+import SimpleToast from 'react-native-root-toast';
 import {RootState, store} from 'store';
 import {ModalComponent} from '../enums/modal.enum';
 import {
@@ -31,7 +32,9 @@ import {
   RequestUpdateProposalVote,
   RequestWitnessVote,
 } from '../interfaces/keychain.interface';
+import {hasEvmAccounts} from './evm/evm-accounts.utils';
 import {validateAuthority} from './keychain.utils';
+import {translate} from './localize';
 import {goBack, navigate} from './navigation.utils';
 
 const DOMAIN = 'scanned';
@@ -273,6 +276,14 @@ export const processQRCodeOp = async (
       });
     }
   } else {
+    const state = store.getState() as RootState;
+    // Unlocked EVM-only wallets cannot approve Hive URI ops; do not queue them.
+    if (state.auth?.mk && hasEvmAccounts(state) && state.accounts.length === 0) {
+      SimpleToast.show(translate('evm.hive_account_required'), {
+        duration: SimpleToast.durations.LONG,
+      });
+      return;
+    }
     store.dispatch(saveRequestedOperation(opType, qrRequest));
   }
 };

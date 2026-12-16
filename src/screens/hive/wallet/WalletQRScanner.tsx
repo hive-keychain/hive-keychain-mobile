@@ -96,6 +96,8 @@ const WalletQRScanner = ({navigation}: {navigation: NavigationProp<any>}) => {
       } else if (data.startsWith('keychain://add_account=')) {
         const wallet = route.params ? route.params.wallet : false;
         handleAddAccountQR(data, wallet, true);
+      } else if (data.startsWith('keychain://add_evm_accounts=')) {
+        handleUrl(data, true);
       } else handleUrl(data, true);
     } catch (e) {
       console.log('Error processing wallet QR scan');

@@ -8,6 +8,7 @@ import {translate} from 'utils/localize';
 import LockoutUtils from 'utils/lockout.utils';
 import {navigate} from 'utils/navigation.utils';
 import StorageUtils from 'utils/storage/storage.utils';
+import {initEvmAccounts} from './evmAccounts';
 import {AccountsPayload, ActionPayload, NullableString} from './interfaces';
 import {INIT_ACCOUNTS, LOCK, SIGN_UP, UNLOCK} from './types';
 
@@ -43,19 +44,54 @@ export const unlock =
       }
 
       const accounts = await StorageUtils.getAccounts(mk);
+      const hasHiveAccounts = !!(accounts && accounts.list);
+      // Detect EVM blob without importing ethers on the Hive-only path.
+      const hasEvmBlob =
+        (await AsyncStorage.getItem(KeychainStorageKeyEnum.EVM_ACCOUNTS)) !=
+        null;
 
-      if (accounts && accounts.list) {
+      let evmPublicAccounts: Awaited<
+        ReturnType<
+          typeof import('utils/evm/evm-storage.utils').loadEvmPublicAccounts
+        >
+      > | null = null;
+      if (hasEvmBlob) {
+        try {
+          // Dynamic import keeps ethers off the Hive-only unlock path.
+          const {loadEvmPublicAccounts} = await import(
+            'utils/evm/evm-storage.utils'
+          );
+          evmPublicAccounts = await loadEvmPublicAccounts(mk);
+        } catch (evmError) {
+          if (!hasHiveAccounts) {
+            throw evmError;
+          }
+        }
+      }
+
+      if (hasHiveAccounts || evmPublicAccounts) {
         const unlock: ActionPayload<NullableString> = {
           type: UNLOCK,
           payload: mk,
         };
         dispatch(unlock);
-        const init: ActionPayload<AccountsPayload> = {
-          type: INIT_ACCOUNTS,
-          payload: {accounts: accounts.list},
-        };
-        dispatch(init);
-        BackGroundUtils.init(accounts.list);
+        if (hasHiveAccounts) {
+          const init: ActionPayload<AccountsPayload> = {
+            type: INIT_ACCOUNTS,
+            payload: {accounts: accounts.list},
+          };
+          dispatch(init);
+          BackGroundUtils.init(accounts.list);
+        }
+        if (evmPublicAccounts) {
+          dispatch(initEvmAccounts(evmPublicAccounts));
+          const {hydrateActiveEvmAddress, loadEvmPending, refreshEvmPending} =
+            await import('./evmWallet');
+          await dispatch(hydrateActiveEvmAddress(evmPublicAccounts));
+          await dispatch(loadEvmPending());
+          // Best-effort reconcile; ignore offline failures.
+          dispatch(refreshEvmPending());
+        }
 
         // Reset failure counters on successful unlock
         await LockoutUtils.reset();
@@ -158,3 +194,5 @@ export * from 'actions/hive-uri';
 export * from 'actions/hiveEngine';
 export * from 'actions/rpc-switcher';
 export * from 'actions/settings';
+// Import EVM restore/init from 'actions/evmAccounts' — keep out of this
+// barrel so Hive action tests do not pull ethers/Commons EVM paths.

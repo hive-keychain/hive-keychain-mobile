@@ -3,7 +3,6 @@ import React, {useEffect, useState} from 'react';
 import {Provider} from 'react-redux';
 import {store} from 'store';
 import {onLocaleChange} from 'utils/localize';
-import EVMApp from './EVMApp';
 import HiveApp from './HiveApp';
 import {Chain, ChainContext} from './context/multichain.context';
 import {OrientationProvider} from './context/orientation.context';
@@ -30,13 +29,13 @@ export default () => {
   }, []);
 
   const init = async () => {
-    const [activeTheme, activeChain]: any[] = await Promise.all([
+    const [activeTheme, activeChain] = await Promise.all([
       AsyncStorage.getItem(KeychainStorageKeyEnum.ACTIVE_THEME),
       AsyncStorage.getItem(KeychainStorageKeyEnum.ACTIVE_CHAIN),
     ]);
 
-    setTheme(activeTheme ?? Theme.DARK);
-    setChain(activeChain ?? Chain.HIVE);
+    setTheme(activeTheme === Theme.LIGHT ? Theme.LIGHT : Theme.DARK);
+    setChain(__DEV__ && activeChain === Chain.EVM ? Chain.EVM : Chain.HIVE);
     setReady(true);
   };
 
@@ -54,19 +53,6 @@ export default () => {
     });
   };
 
-  const renderChain = (selectedChain: Chain) => {
-    switch (selectedChain) {
-      case Chain.HIVE:
-        return (
-          <Provider store={store}>
-            <HiveApp />
-          </Provider>
-        );
-      case Chain.EVM:
-        return <EVMApp />;
-    }
-  };
-
   if (ready && chain && theme)
     return (
       <ThemeContext.Provider
@@ -74,7 +60,11 @@ export default () => {
         key={localeKey}>
         <ChainContext.Provider value={{chain, setChain}}>
           <OrientationProvider>
-            <TabProvider>{renderChain(chain)}</TabProvider>
+            <TabProvider>
+              <Provider store={store}>
+                <HiveApp />
+              </Provider>
+            </TabProvider>
           </OrientationProvider>
         </ChainContext.Provider>
       </ThemeContext.Provider>

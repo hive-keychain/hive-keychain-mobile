@@ -9,10 +9,12 @@ import {FormatUtils} from 'hive-keychain-commons';
 import {MainNavigation, ModalScreenProps} from 'navigators/Root.types';
 import React, {useEffect, useState} from 'react';
 import {
+  AppState,
   Platform,
   StyleProp,
   StyleSheet,
   Text,
+  TextInput,
   View,
   ViewStyle,
   useWindowDimensions,
@@ -33,7 +35,10 @@ import {
 } from 'src/styles/typography';
 import {KeyUtils} from 'utils/key.utils';
 import {translate} from 'utils/localize';
+import {requestFreshAuth} from 'utils/secret-auth.utils';
 import Icon from './Icon';
+
+type AuthIntent = 'reveal' | 'copy' | null;
 
 type Props = {
   type: KeyTypes;
@@ -61,6 +66,9 @@ export default ({
   const publicKey = account.keys?.[`${type}Pubkey` as KeyTypes];
   const [isPKShown, showPK] = useState(false);
   const [isAuthorizedAccount, setIsAuthorizedAccount] = useState(false);
+  const [authIntent, setAuthIntent] = useState<AuthIntent>(null);
+  const [pinInput, setPinInput] = useState('');
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (publicKey) {
@@ -71,12 +79,66 @@ export default ({
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
       showPK(false);
+      setAuthIntent(null);
+      setPinInput('');
     });
     return unsubscribe;
   }, [navigation]);
 
+  useEffect(() => {
+    const onAppState = (next: string) => {
+      if (next !== 'active') {
+        showPK(false);
+        setAuthIntent(null);
+        setPinInput('');
+      }
+    };
+    const sub = AppState.addEventListener('change', onAppState);
+    return () => sub.remove();
+  }, []);
+
   const {width, height} = useWindowDimensions();
   const styles = getStyles(theme, width, height);
+
+  const finishAuthSuccess = async (intent: AuthIntent) => {
+    if (intent === 'reveal') {
+      showPK(true);
+    }
+    if (intent === 'copy' && privateKey) {
+      await Clipboard.setStringAsync(privateKey);
+      Toast.show(translate('toast.keys.copied'));
+    }
+    setAuthIntent(null);
+    setPinInput('');
+  };
+
+  const runFreshAuth = async (intent: AuthIntent, pin?: string) => {
+    if (!intent || !privateKey || busy) return;
+    setBusy(true);
+    try {
+      const result = await requestFreshAuth({
+        promptKey: 'unlock.authenticate',
+        pin,
+      });
+      if (result === 'authenticated') {
+        await finishAuthSuccess(intent);
+        return;
+      }
+      if (result === 'pin_required') {
+        setAuthIntent(intent);
+        return;
+      }
+      if (result === 'cancelled') {
+        Toast.show(translate('keys.auth_cancelled'));
+        setAuthIntent(null);
+        setPinInput('');
+        return;
+      }
+      Toast.show(translate('keys.auth_failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const getIsWrongKey = () => {
     if (
@@ -134,7 +196,10 @@ export default ({
 
           <Separator height={5} />
 
-          <CopyKey wif={publicKey} isAuthorizedAccount={isAuthorizedAccount}>
+          <CopyKey
+            wif={publicKey}
+            isAuthorizedAccount={isAuthorizedAccount}
+            testID="copy-public-key">
             <Text style={[styles.key, styles.opacity]}>
               {isAuthorizedAccount
                 ? translate('keys.using_authorized_account', {
@@ -148,7 +213,12 @@ export default ({
             <Text style={styles.keyType}>{translate('common.private')}</Text>
           </View>
           <Separator height={5} />
-          <CopyKey wif={privateKey}>
+          <CopyKey
+            wif={privateKey}
+            requireFreshAuth
+            onAuthenticatedCopy={() => runFreshAuth('copy')}
+            busy={busy}
+            testID="copy-private-key">
             <View style={[styles.row, styles.aligned, {height: 40}]}>
               <Text
                 style={
@@ -161,12 +231,47 @@ export default ({
               <ViewKey
                 isPKShown={isPKShown}
                 toggle={() => {
-                  showPK(!isPKShown);
+                  if (isPKShown) {
+                    showPK(false);
+                    return;
+                  }
+                  runFreshAuth('reveal');
                 }}
                 theme={theme}
+                busy={busy}
               />
             </View>
           </CopyKey>
+          {authIntent && (
+            <View style={styles.pinBox}>
+              <Text style={styles.keyType}>{translate('keys.pin_prompt')}</Text>
+              <TextInput
+                style={styles.pinInput}
+                value={pinInput}
+                onChangeText={setPinInput}
+                placeholder={translate('unlock.enterPIN')}
+                placeholderTextColor={getColors(theme).secondaryText}
+                keyboardType="number-pad"
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <EllipticButton
+                title={translate('keys.pin_submit')}
+                onPress={() => runFreshAuth(authIntent, pinInput)}
+                disabled={busy || !pinInput.trim()}
+              />
+              <EllipticButton
+                title={translate('common.cancel')}
+                onPress={() => {
+                  setAuthIntent(null);
+                  setPinInput('');
+                  Toast.show(translate('keys.auth_cancelled'));
+                }}
+                disabled={busy}
+              />
+            </View>
+          )}
         </>
       ) : (
         <View>
@@ -215,17 +320,31 @@ const CopyKey = ({
   wif,
   children,
   isAuthorizedAccount,
+  requireFreshAuth,
+  onAuthenticatedCopy,
+  busy,
+  testID,
 }: {
   wif: string;
   children: React.ReactNode;
   isAuthorizedAccount?: boolean;
+  requireFreshAuth?: boolean;
+  onAuthenticatedCopy?: () => void;
+  busy?: boolean;
+  testID?: string;
 }) => {
   return isAuthorizedAccount ? (
     children
   ) : (
     <TouchableOpacity
+      testID={testID}
       activeOpacity={1}
+      disabled={busy}
       onLongPress={() => {
+        if (requireFreshAuth) {
+          onAuthenticatedCopy?.();
+          return;
+        }
         Clipboard.setStringAsync(wif);
         Toast.show(translate('toast.keys.copied'));
       }}>
@@ -233,10 +352,15 @@ const CopyKey = ({
     </TouchableOpacity>
   );
 };
-type ViewKeyProps = {toggle: () => void; isPKShown: boolean; theme: Theme};
-const ViewKey = ({toggle, isPKShown, theme}: ViewKeyProps) => {
+type ViewKeyProps = {
+  toggle: () => void;
+  isPKShown: boolean;
+  theme: Theme;
+  busy?: boolean;
+};
+const ViewKey = ({toggle, isPKShown, theme, busy}: ViewKeyProps) => {
   return (
-    <TouchableOpacity activeOpacity={1} onPress={toggle}>
+    <TouchableOpacity activeOpacity={1} onPress={toggle} disabled={busy}>
       <Icon
         name={isPKShown ? Icons.EYE_CROSSED : Icons.EYE}
         theme={theme}
@@ -319,4 +443,16 @@ const getStyles = (theme: Theme, width: number, height: number) =>
       paddingHorizontal: 8,
     },
     smallMarginLeft: {marginLeft: 4},
+    pinBox: {
+      marginTop: 12,
+      gap: 8,
+    },
+    pinInput: {
+      borderWidth: 1,
+      borderColor: getColors(theme).septenaryCardBorderColor,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      color: getColors(theme).secondaryText,
+    },
   });

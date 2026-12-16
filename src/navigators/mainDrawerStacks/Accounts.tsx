@@ -8,8 +8,12 @@ import {StyleSheet, useWindowDimensions} from 'react-native';
 import {EdgeInsets, useSafeAreaInsets} from 'react-native-safe-area-context';
 import Accounts from 'screens/hive/drawer/accounts/AccountsMenu';
 import ExportQRAccounts from 'screens/hive/drawer/accounts/ExportQRAccounts';
+import CreateEvmWallet from 'screens/evm/add/CreateEvmWallet';
+import ImportEvmFromKey from 'screens/evm/add/ImportEvmFromKey';
+import ImportEvmFromSeed from 'screens/evm/add/ImportEvmFromSeed';
 import AddAccountByAuth from 'screens/hive/drawer/accounts/addAccounts/AddAccountByAuth';
 import AddAccountByKey from 'screens/hive/drawer/accounts/addAccounts/AddAccountByKey';
+import AddAccountChooser from 'screens/hive/drawer/accounts/addAccounts/AddAccountChooser';
 import ScanQR from 'screens/hive/drawer/accounts/addAccounts/ScanQR';
 import CreateAccountConfirmation from 'screens/hive/drawer/accounts/createAccounts/CreateAccountConfirmation';
 import CreateAccountStepOne from 'screens/hive/drawer/accounts/createAccounts/CreateAccountForm';
@@ -57,6 +61,112 @@ export default () => {
               onPress={() => navigation.goBack()}
             />
           ),
+        })}
+      />
+      <Stack.Screen
+        name="AddAccountChooserScreen"
+        component={AddAccountChooser}
+        options={({navigation}) => ({
+          headerRightContainerStyle: styles.headerRightContainer,
+          headerLeftContainerStyle: styles.headerLeftContainer,
+          cardStyle: styles.card,
+          // Nested navigate from the wallet selector mounts AccountsList under
+          // this screen; goBack would land on that menu. Return to home instead.
+          headerLeft: () => (
+            <BackNavigationButton
+              theme={theme}
+              onPress={() => navigation.navigate('Wallet')}
+            />
+          ),
+          headerRight: () => (
+            <CloseButton
+              theme={theme}
+              onPress={() => navigation.navigate('Wallet')}
+            />
+          ),
+          headerTitle: () => (
+            <NavigatorTitle title={'navigation.add_account'} />
+          ),
+          headerTitleAlign: 'center',
+          headerStyle: styles.header,
+        })}
+      />
+      <Stack.Screen
+        name="ImportEvmFromSeedScreen"
+        component={ImportEvmFromSeed}
+        options={({navigation}) => ({
+          headerRightContainerStyle: styles.headerRightContainer,
+          headerLeftContainerStyle: styles.headerLeftContainer,
+          cardStyle: styles.card,
+          headerLeft: () => (
+            <BackNavigationButton
+              theme={theme}
+              onPress={() => navigation.goBack()}
+            />
+          ),
+          headerRight: () => (
+            <CloseButton
+              theme={theme}
+              onPress={() => navigation.navigate('Wallet')}
+            />
+          ),
+          headerTitle: () => (
+            <NavigatorTitle title={'evm.add.import_seed_title'} />
+          ),
+          headerTitleAlign: 'center',
+          headerStyle: styles.header,
+        })}
+      />
+      <Stack.Screen
+        name="ImportEvmFromKeyScreen"
+        component={ImportEvmFromKey}
+        options={({navigation}) => ({
+          headerRightContainerStyle: styles.headerRightContainer,
+          headerLeftContainerStyle: styles.headerLeftContainer,
+          cardStyle: styles.card,
+          headerLeft: () => (
+            <BackNavigationButton
+              theme={theme}
+              onPress={() => navigation.goBack()}
+            />
+          ),
+          headerRight: () => (
+            <CloseButton
+              theme={theme}
+              onPress={() => navigation.navigate('Wallet')}
+            />
+          ),
+          headerTitle: () => (
+            <NavigatorTitle title={'evm.add.import_key'} />
+          ),
+          headerTitleAlign: 'center',
+          headerStyle: styles.header,
+        })}
+      />
+      <Stack.Screen
+        name="CreateEvmWalletScreen"
+        component={CreateEvmWallet}
+        options={({navigation}) => ({
+          headerRightContainerStyle: styles.headerRightContainer,
+          headerLeftContainerStyle: styles.headerLeftContainer,
+          cardStyle: styles.card,
+          headerLeft: () => (
+            <BackNavigationButton
+              theme={theme}
+              onPress={() => navigation.goBack()}
+            />
+          ),
+          headerRight: () => (
+            <CloseButton
+              theme={theme}
+              onPress={() => navigation.navigate('Wallet')}
+            />
+          ),
+          headerTitle: () => (
+            <NavigatorTitle title={'evm.add.create_title'} />
+          ),
+          headerTitleAlign: 'center',
+          headerStyle: styles.header,
         })}
       />
       <Stack.Screen
