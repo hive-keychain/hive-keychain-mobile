@@ -52,3 +52,5 @@ gplay-account.json
 builds*
 keychain*.zip
 coverage
+
+.idea/
