@@ -8,7 +8,7 @@ import {translate} from 'utils/localize';
 import LockoutUtils from 'utils/lockout.utils';
 import {navigate} from 'utils/navigation.utils';
 import StorageUtils from 'utils/storage/storage.utils';
-import {initEvmAccounts} from './evmAccounts';
+import {publishEvmAccounts} from './evmAccounts';
 import {AccountsPayload, ActionPayload, NullableString} from './interfaces';
 import {INIT_ACCOUNTS, LOCK, SIGN_UP, UNLOCK} from './types';
 
@@ -84,7 +84,7 @@ export const unlock =
           BackGroundUtils.init(accounts.list);
         }
         if (evmPublicAccounts) {
-          dispatch(initEvmAccounts(evmPublicAccounts));
+          dispatch(publishEvmAccounts(evmPublicAccounts));
           const {hydrateActiveEvmAddress, loadEvmPending, refreshEvmPending} =
             await import('./evmWallet');
           await dispatch(hydrateActiveEvmAddress(evmPublicAccounts));

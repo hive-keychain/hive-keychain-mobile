@@ -9,13 +9,19 @@ import {
   decodeEvmAccountQrPayload,
   EvmQrPayload,
 } from 'utils/evm/evm-account-qr.utils';
-import {ensureSelectedEvmNetwork} from 'utils/evm/evm-network.utils';
+import {
+  ensureActiveEvmNetwork,
+  ensureEvmNetworkCatalog,
+} from 'utils/evm/evm-network.utils';
 import {
   EvmPendingTx,
   loadEvmPendingTxs,
   reconcileEvmPendingTxs,
 } from 'utils/evm/evm-pending.utils';
-import {createEvmBalanceReader} from 'utils/evm/evm-rpc.utils';
+import {
+  readEvmAddressBalance,
+  runWithEvmRpcFailover,
+} from 'utils/evm/evm-rpc.utils';
 import {
   broadcastEvmNativeSend,
   estimateEvmNativeSend,
@@ -27,7 +33,7 @@ import {
   importEvmSeedExportOffline,
 } from 'utils/evm/evm-storage.utils';
 import {translate} from 'utils/localize';
-import {initEvmAccounts} from './evmAccounts';
+import {publishEvmAccounts} from './evmAccounts';
 
 export const setActiveEvmAddress = (
   address?: string,
@@ -73,6 +79,7 @@ export const hydrateActiveEvmAddress =
 
 export const refreshEvmPending =
   (): AppThunk<Promise<EvmPendingTx[]>> => async (dispatch) => {
+    await ensureEvmNetworkCatalog();
     const pending = await reconcileEvmPendingTxs();
     dispatch(setEvmPending(pending));
     return pending;
@@ -84,19 +91,32 @@ export const loadEvmPending =
     dispatch(setEvmPending(pending));
   };
 
+export type EvmNativeBalanceRead = {
+  chainId: number;
+  address: string;
+  ok: boolean;
+  wei?: bigint;
+  display?: string;
+};
+
+/** Read the native balance for the active network. Callers drop a stale chain. */
 export const fetchEvmNativeBalance = async (
   address: string,
-): Promise<{wei: bigint; display: string} | null> => {
+): Promise<EvmNativeBalanceRead> => {
+  const network = await ensureActiveEvmNetwork();
   try {
-    const network = await ensureSelectedEvmNetwork();
-    const reader = createEvmBalanceReader(network.rpcUrl);
-    const wei = await reader(address);
+    const wei = await runWithEvmRpcFailover(network, (rpcUrl) =>
+      readEvmAddressBalance(rpcUrl, address, network.chainId),
+    );
     return {
+      ok: true,
       wei,
       display: formatEvmNativeBalance(wei, network.decimals),
+      chainId: network.chainId,
+      address,
     };
   } catch {
-    return null;
+    return {ok: false, chainId: network.chainId, address};
   }
 };
 
@@ -112,7 +132,7 @@ export const prepareEvmNativeSend =
       return null;
     }
     try {
-      const network = await ensureSelectedEvmNetwork();
+      const network = await ensureActiveEvmNetwork();
       return await estimateEvmNativeSend(from, to, amount, network);
     } catch (error: any) {
       const code = error?.message;
@@ -148,7 +168,14 @@ export const confirmEvmNativeSend =
       return null;
     }
     try {
-      const network = await ensureSelectedEvmNetwork();
+      const network = await ensureActiveEvmNetwork();
+      if (
+        estimate.chainId !== network.chainId ||
+        estimate.from.toLowerCase() !== account.address.toLowerCase()
+      ) {
+        Toast.show(translate('evm.send.estimate_failed'));
+        return null;
+      }
       const record = await broadcastEvmNativeSend(
         mk,
         account,
@@ -226,7 +253,7 @@ export const importEvmAccountQrPayload =
       lastAccounts = result.accounts;
     }
 
-    dispatch(initEvmAccounts(lastAccounts));
+    dispatch(publishEvmAccounts(lastAccounts));
     await dispatch(hydrateActiveEvmAddress(lastAccounts));
     Toast.show(
       translate('evm.qr.import_result', {

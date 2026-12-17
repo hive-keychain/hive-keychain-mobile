@@ -1,37 +1,46 @@
 import {useEffect, useState} from 'react';
 import {
-  EVM_NETWORKS,
   EvmNetwork,
-  ensureSelectedEvmNetwork,
+  ensureActiveEvmNetwork,
+  getEvmNetworks,
   getSelectedEvmNetwork,
   selectEvmNetwork,
   subscribeEvmNetwork,
+  subscribeEvmNetworks,
 } from 'utils/evm/evm-network.utils';
 
 export const useEvmNetwork = () => {
   const [network, setNetwork] = useState<EvmNetwork>(getSelectedEvmNetwork());
+  const [networks, setNetworks] = useState<EvmNetwork[]>(getEvmNetworks());
 
   useEffect(() => {
     let cancelled = false;
-    void ensureSelectedEvmNetwork().then((next) => {
+    void ensureActiveEvmNetwork().then((next) => {
+      if (!cancelled) {
+        setNetwork(next);
+        setNetworks(getEvmNetworks());
+      }
+    });
+    const unsubscribeNetwork = subscribeEvmNetwork((next) => {
       if (!cancelled) {
         setNetwork(next);
       }
     });
-    const unsubscribe = subscribeEvmNetwork((next) => {
+    const unsubscribeCatalog = subscribeEvmNetworks((next) => {
       if (!cancelled) {
-        setNetwork(next);
+        setNetworks(next);
       }
     });
     return () => {
       cancelled = true;
-      unsubscribe();
+      unsubscribeNetwork();
+      unsubscribeCatalog();
     };
   }, []);
 
   return {
     network,
-    networks: EVM_NETWORKS,
+    networks,
     select: selectEvmNetwork,
   };
 };

@@ -1,4 +1,4 @@
-import {ethers, JsonRpcProvider} from 'ethers';
+import {ethers} from 'ethers';
 import {createEvmTransferValueEncoder} from 'hive-keychain-commons/lib/evm/transfer-value.utils';
 import {
   EvmNetwork,
@@ -14,6 +14,10 @@ import {
   EvmSignerAccountRef,
   resolveEvmSignerWallet,
 } from './evm-signer.utils';
+import {
+  createEvmJsonRpcProvider,
+  runWithEvmRpcFailover,
+} from './evm-rpc.utils';
 
 class AmountDecimal {
   constructor(private readonly amount: string | number) {}
@@ -35,6 +39,9 @@ export type EvmSendEstimate = {
   estimatedFeeWei: bigint;
   valueWei: bigint;
   nonce: number;
+  /** Network and account this quote was built for. */
+  chainId: number;
+  from: string;
 };
 
 export const validateEvmRecipient = (address: string): boolean => {
@@ -75,42 +82,50 @@ export const estimateEvmNativeSend = async (
     throw new Error('evm_invalid_recipient');
   }
   const valueWei = parseEvmSendAmount(amount, evmNetwork.decimals);
-  const provider = new JsonRpcProvider(evmNetwork.rpcUrl);
   const blockers = await getActiveNonceBlockers(from, evmNetwork.chainId);
   if (blockers.some((item) => item.status === 'unresolved')) {
     throw new Error('evm_unresolved_pending');
   }
 
-  const network = await provider.getNetwork();
-  if (Number(network.chainId) !== evmNetwork.chainId) {
-    throw new Error('evm_chain_mismatch');
-  }
+  return runWithEvmRpcFailover(evmNetwork, async (rpcUrl) => {
+    const provider = createEvmJsonRpcProvider(rpcUrl, evmNetwork.chainId);
+    try {
+      const feeData = await provider.getFeeData();
+      const maxPriorityFeePerGas = feeData.maxPriorityFeePerGas ?? 1_000_000n;
+      const maxFeePerGas =
+        feeData.maxFeePerGas ??
+        maxPriorityFeePerGas * 2n + (feeData.gasPrice ?? 0n);
+      const gasLimit = await provider.estimateGas({
+        from,
+        to: to.trim(),
+        value: valueWei,
+      });
+      const bufferedGas = (gasLimit * 12n) / 10n;
+      const pendingNonce = await provider.getTransactionCount(from, 'pending');
+      const blockedNonces = blockers.map((item) => item.nonce);
+      let nonce = pendingNonce;
+      while (blockedNonces.includes(nonce)) {
+        nonce += 1;
+      }
 
-  const feeData = await provider.getFeeData();
-  const maxPriorityFeePerGas = feeData.maxPriorityFeePerGas ?? 1_000_000n;
-  const maxFeePerGas =
-    feeData.maxFeePerGas ?? maxPriorityFeePerGas * 2n + (feeData.gasPrice ?? 0n);
-  const gasLimit = await provider.estimateGas({
-    from,
-    to: to.trim(),
-    value: valueWei,
+      return {
+        gasLimit: bufferedGas,
+        maxFeePerGas,
+        maxPriorityFeePerGas,
+        estimatedFeeWei: bufferedGas * maxFeePerGas,
+        valueWei,
+        nonce,
+        chainId: evmNetwork.chainId,
+        from,
+      };
+    } finally {
+      try {
+        provider.destroy();
+      } catch {
+        // The estimate is already computed.
+      }
+    }
   });
-  const bufferedGas = (gasLimit * 12n) / 10n;
-  const pendingNonce = await provider.getTransactionCount(from, 'pending');
-  const blockedNonces = blockers.map((item) => item.nonce);
-  let nonce = pendingNonce;
-  while (blockedNonces.includes(nonce)) {
-    nonce += 1;
-  }
-
-  return {
-    gasLimit: bufferedGas,
-    maxFeePerGas,
-    maxPriorityFeePerGas,
-    estimatedFeeWei: bufferedGas * maxFeePerGas,
-    valueWei,
-    nonce,
-  };
 };
 
 export const broadcastEvmNativeSend = async (
@@ -121,18 +136,33 @@ export const broadcastEvmNativeSend = async (
   estimate: EvmSendEstimate,
   evmNetwork: EvmNetwork = PROVISIONAL_EVM_NETWORK,
 ): Promise<EvmPendingTx> => {
+  // Pick a chain-id-matching endpoint first, then broadcast once.
+  // Retrying the send on another RPC can submit the same payment twice.
+  const rpcUrl = await runWithEvmRpcFailover(
+    evmNetwork,
+    async (url) => url,
+  );
   const wallet = await resolveEvmSignerWallet(mk, account);
-  const provider = new JsonRpcProvider(evmNetwork.rpcUrl);
-  const signer = wallet.connect(provider);
-  const tx = await signer.sendTransaction({
-    to: to.trim(),
-    value: estimate.valueWei,
-    gasLimit: estimate.gasLimit,
-    maxFeePerGas: estimate.maxFeePerGas,
-    maxPriorityFeePerGas: estimate.maxPriorityFeePerGas,
-    nonce: estimate.nonce,
-    chainId: evmNetwork.chainId,
-  });
+  const provider = createEvmJsonRpcProvider(rpcUrl, evmNetwork.chainId);
+  let tx;
+  try {
+    const signer = wallet.connect(provider);
+    tx = await signer.sendTransaction({
+      to: to.trim(),
+      value: estimate.valueWei,
+      gasLimit: estimate.gasLimit,
+      maxFeePerGas: estimate.maxFeePerGas,
+      maxPriorityFeePerGas: estimate.maxPriorityFeePerGas,
+      nonce: estimate.nonce,
+      chainId: evmNetwork.chainId,
+    });
+  } finally {
+    try {
+      provider.destroy();
+    } catch {
+      // The broadcast result is already settled.
+    }
+  }
 
   const now = Date.now();
   const record: EvmPendingTx = {

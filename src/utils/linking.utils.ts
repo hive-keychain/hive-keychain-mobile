@@ -8,6 +8,12 @@ import {RootState, store} from 'store';
 import isURL from 'validator/lib/isURL';
 import AccountUtils from './account.utils';
 import {HASConfig} from './config.utils';
+import {
+  decodeEvmChainQrPayload,
+  evmChainQrFormValues,
+  isEvmChainQrUrl,
+  setPendingEvmChainQrDraft,
+} from './evm/evm-chain-qr.utils';
 import {HiveUriOpType, processQRCodeOp} from './hiveUri.utils';
 import {KeyUtils} from './key.utils';
 import {validateFromObject} from './keyValidation.utils';
@@ -86,6 +92,18 @@ export const handleUrl = async (url: string, qr: boolean = false) => {
       await handleAddAccountQR(url);
     } catch (error) {
       console.log('Error processing add account link', {error});
+    }
+  } else if (isEvmChainQrUrl(url)) {
+    const payload = decodeEvmChainQrPayload(url);
+    if (!payload) {
+      SimpleToast.show(translate('evm.network.custom.qr_invalid'), {
+        duration: SimpleToast.durations.LONG,
+      });
+      return;
+    }
+    setPendingEvmChainQrDraft(evmChainQrFormValues(payload));
+    if (qr) {
+      goBack();
     }
   } else if (url.startsWith('keychain://add_evm_accounts=')) {
     try {

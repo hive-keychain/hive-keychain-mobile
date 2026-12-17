@@ -8,6 +8,24 @@ export enum KeychainStorageKeyEnum {
   EVM_ACTIVE_ADDRESS = 'evm_active_address',
   /** Last selected EVM network chain id. Survives a switch back to Hive. */
   EVM_ACTIVE_NETWORK = 'evm_active_network',
+  /** Last successful Light Node EVM catalog. */
+  EVM_NETWORK_CATALOG = 'evm_network_catalog',
+  /** Last working RPC URL per EVM chain id. */
+  EVM_ACTIVE_RPCS = 'evm_active_rpcs',
+  /** Extra RPC URLs the user added for an EVM chain id. */
+  EVM_CUSTOM_RPCS = 'evm_custom_rpcs',
+  /** When false, reads stay on the selected RPC instead of failing over. */
+  EVM_RPC_AUTO = 'evm_rpc_auto',
+  /** User-added EVM networks. Catalog ids win when both exist. */
+  EVM_CUSTOM_NETWORKS = 'evm_custom_networks',
+  /** Enabled EVM chains, in the order the user added them. */
+  EVM_SETUP_CHAINS = 'evm_setup_chains',
+  /** Light Node registration queue for enabled public chains. */
+  EVM_LIGHT_NODE_REGISTRATION = 'evm_light_node_registration',
+  /** Last successful native balance per EVM address and chain id. */
+  EVM_NATIVE_BALANCES = 'evm_native_balances',
+  /** Last successful ERC-20 discovery per EVM address and chain id. */
+  EVM_DISCOVERED_TOKENS = 'evm_discovered_tokens',
   /** Combined Hive + EVM account selector display order. */
   ACCOUNT_SELECTOR_DISPLAY_ORDER = 'account_selector_display_order',
   /** One-shot EVM home panel intent from the account selector. */

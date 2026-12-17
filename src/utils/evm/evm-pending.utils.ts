@@ -1,7 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {JsonRpcProvider} from 'ethers';
 import {KeychainStorageKeyEnum} from 'src/enums/keychainStorageKey.enum';
 import {getEvmNetworkByChainId} from './evm-network.utils';
+import {
+  createEvmJsonRpcProvider,
+  runWithEvmRpcFailover,
+} from './evm-rpc.utils';
 
 export type EvmPendingStatus =
   | 'pending'
@@ -85,43 +88,48 @@ export const reconcileEvmPendingTxs = async (): Promise<EvmPendingTx[]> => {
     return list;
   }
 
-  const providers = new Map<number, JsonRpcProvider>();
-  const providerFor = (chainId: number) => {
-    const existing = providers.get(chainId);
-    if (existing) return existing;
-    const network = getEvmNetworkByChainId(chainId);
-    if (!network) return null;
-    const provider = new JsonRpcProvider(network.rpcUrl);
-    providers.set(chainId, provider);
-    return provider;
-  };
-
   const now = Date.now();
   const updated = [...list];
 
   for (const item of open) {
     const index = updated.findIndex((entry) => entry.id === item.id);
     if (index < 0 || !item.hash) continue;
-    const provider = providerFor(item.chainId);
-    if (!provider) continue;
+    const network = getEvmNetworkByChainId(item.chainId);
+    if (!network) continue;
 
     try {
-      const receipt = await provider.getTransactionReceipt(item.hash);
-      if (receipt) {
+      const outcome = await runWithEvmRpcFailover(network, async (rpcUrl) => {
+        const provider = createEvmJsonRpcProvider(rpcUrl, network.chainId);
+        try {
+          const receipt = await provider.getTransactionReceipt(item.hash!);
+          if (receipt) return {receipt, confirmedNonce: undefined};
+          const confirmedNonce = await provider.getTransactionCount(
+            item.from,
+            'latest',
+          );
+          return {receipt: null, confirmedNonce};
+        } finally {
+          try {
+            provider.destroy();
+          } catch {
+            // The reconcile result is already settled.
+          }
+        }
+      });
+      if (outcome.receipt) {
         updated[index] = {
           ...item,
-          status: receipt.status === 1 ? 'confirmed' : 'failed',
+          status: outcome.receipt.status === 1 ? 'confirmed' : 'failed',
           updatedAt: now,
-          error: receipt.status === 1 ? undefined : 'evm_tx_reverted',
+          error: outcome.receipt.status === 1 ? undefined : 'evm_tx_reverted',
         };
         continue;
       }
 
-      const confirmedNonce = await provider.getTransactionCount(
-        item.from,
-        'latest',
-      );
-      if (confirmedNonce > item.nonce) {
+      if (
+        outcome.confirmedNonce !== undefined &&
+        outcome.confirmedNonce > item.nonce
+      ) {
         updated[index] = {
           ...item,
           status: 'unresolved',

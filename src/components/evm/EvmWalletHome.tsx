@@ -7,7 +7,6 @@ import {
 } from 'actions/evmAccounts';
 import {
   confirmEvmNativeSend,
-  fetchEvmNativeBalance,
   prepareEvmNativeSend,
   refreshEvmPending,
 } from 'actions/evmWallet';
@@ -17,9 +16,10 @@ import Separator from 'components/ui/Separator';
 import SquareButton from 'components/ui/SquareButton';
 import * as Clipboard from 'expo-clipboard';
 import {formatEvmAddress} from 'hive-keychain-commons/lib/evm/address-display.utils';
+import moment from 'moment';
 import {useAppDispatch, useAppSelector} from 'hooks/redux';
 import {useEvmNetwork} from 'hooks/useEvmNetwork';
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -47,6 +47,20 @@ import {
   headerH2Primary,
 } from 'src/styles/typography';
 import {buildEvmAccountQrUrls} from 'utils/evm/evm-account-qr.utils';
+import {
+  EVM_NATIVE_BALANCE_RETRY_MS,
+  peekCachedEvmNativeBalance,
+  readCachedEvmNativeBalance,
+  refreshEvmNativeBalance,
+} from 'utils/evm/evm-balance-cache.utils';
+import {matchesEvmAccountChain} from 'utils/evm/evm-network-coverage.utils';
+import {addEvmChainToSetup} from 'utils/evm/evm-setup-chains.utils';
+import {
+  EvmDiscoveredErc20,
+  peekDiscoveredErc20s,
+  readDiscoveredErc20s,
+  refreshDiscoveredErc20s,
+} from 'utils/evm/evm-token-discovery.utils';
 import {EvmPendingTx} from 'utils/evm/evm-pending.utils';
 import {
   EvmSendEstimate,
@@ -82,6 +96,12 @@ export default function EvmWalletHome() {
   const [busy, setBusy] = useState(false);
   const [balanceDisplay, setBalanceDisplay] = useState<string | null>(null);
   const [balanceUnavailable, setBalanceUnavailable] = useState(false);
+  const [balanceUpdatedAt, setBalanceUpdatedAt] = useState<number | null>(null);
+  const [tokens, setTokens] = useState<EvmDiscoveredErc20[] | null>(null);
+  const [tokensUpdatedAt, setTokensUpdatedAt] = useState<number | null>(null);
+  const [tokenStatus, setTokenStatus] = useState<
+    'loading' | 'ready' | 'cached' | 'unavailable'
+  >('loading');
   const [sendTo, setSendTo] = useState('');
   const [sendAmount, setSendAmount] = useState('');
   const [estimate, setEstimate] = useState<EvmSendEstimate | null>(null);
@@ -162,6 +182,11 @@ export default function EvmWalletHome() {
     [evmAccounts, activeAddress],
   );
 
+  const networkRef = useRef(network);
+  const accountRef = useRef(activeAccount);
+  networkRef.current = network;
+  accountRef.current = activeAccount;
+
   const seedIds = useMemo(
     () =>
       Array.from(
@@ -186,28 +211,222 @@ export default function EvmWalletHome() {
     [pending, activeAccount, network.chainId],
   );
 
-  const refreshBalance = useCallback(async () => {
-    if (!activeAccount) return;
-    const result = await fetchEvmNativeBalance(activeAccount.address);
-    if (!result) {
-      setBalanceUnavailable(true);
-      setBalanceDisplay(null);
-      return;
-    }
-    setBalanceUnavailable(false);
-    setBalanceDisplay(result.display);
-  }, [activeAccount]);
+  const showBalance = useCallback(
+    (
+      expected: {chainId: number; address: string},
+      isCurrent: () => boolean,
+      view: Awaited<ReturnType<typeof refreshEvmNativeBalance>>,
+    ) => {
+      if (!isCurrent() || view.status === 'stale') return;
+      const scope = view.status === 'unavailable' ? view : view.balance;
+      if (!matchesEvmAccountChain(expected, scope)) return;
+      if (view.status === 'unavailable') {
+        setBalanceUnavailable(true);
+        setBalanceDisplay(null);
+        setBalanceUpdatedAt(null);
+        return;
+      }
+      setBalanceUnavailable(false);
+      setBalanceDisplay(view.balance.display);
+      setBalanceUpdatedAt(view.balance.updatedAt);
+    },
+    [],
+  );
+
+  const applyBalance = useCallback(
+    async (
+      expected: {chainId: number; address: string},
+      isCurrent: () => boolean,
+    ) => {
+      const view = await refreshEvmNativeBalance(
+        expected.address,
+        expected.chainId,
+      );
+      showBalance(expected, isCurrent, view);
+      return view.status;
+    },
+    [showBalance],
+  );
 
   useEffect(() => {
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     setEstimate(null);
-    refreshBalance();
+    const address = activeAccount?.address;
+    if (!address) {
+      setBalanceDisplay(null);
+      setBalanceUnavailable(false);
+      setBalanceUpdatedAt(null);
+      return;
+    }
+    const expected = {chainId: network.chainId, address};
+    const peeked = peekCachedEvmNativeBalance(
+      expected.address,
+      expected.chainId,
+    );
+    if (peeked) {
+      setBalanceUnavailable(false);
+      setBalanceDisplay(peeked.display);
+      setBalanceUpdatedAt(peeked.updatedAt);
+    } else {
+      setBalanceDisplay(null);
+      setBalanceUnavailable(false);
+      setBalanceUpdatedAt(null);
+    }
+    const isCurrent = () =>
+      !cancelled &&
+      networkRef.current.chainId === expected.chainId &&
+      accountRef.current?.address?.toLowerCase() ===
+        expected.address.toLowerCase();
+    void (async () => {
+      const cached = await readCachedEvmNativeBalance(
+        expected.address,
+        expected.chainId,
+      );
+      if (cached && isCurrent()) {
+        setBalanceUnavailable(false);
+        setBalanceDisplay(cached.display);
+        setBalanceUpdatedAt(cached.updatedAt);
+      }
+      const status = await applyBalance(expected, isCurrent);
+      if (!isCurrent() || status === 'fresh' || status === 'stale') return;
+      retryTimer = setTimeout(() => {
+        if (!isCurrent()) return;
+        void applyBalance(expected, isCurrent);
+      }, EVM_NATIVE_BALANCE_RETRY_MS);
+    })();
     dispatch(refreshEvmPending());
-  }, [activeAccount?.address, network.chainId, dispatch, refreshBalance]);
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [activeAccount?.address, network.chainId, dispatch, applyBalance]);
+
+  useEffect(() => {
+    if (!activeAccount?.address) return;
+    void addEvmChainToSetup(network.chainId);
+  }, [activeAccount?.address, network.chainId]);
+
+  const showTokens = useCallback(
+    (
+      expected: {chainId: number; address: string},
+      isCurrent: () => boolean,
+      view: Awaited<ReturnType<typeof refreshDiscoveredErc20s>>,
+    ) => {
+      if (!isCurrent() || view.status === 'unsupported') return;
+      if (view.status === 'stale') {
+        setTokenStatus((status) =>
+          status === 'loading' ? 'unavailable' : status,
+        );
+        return;
+      }
+      if (
+        view.chainId !== expected.chainId ||
+        view.address.toLowerCase() !== expected.address.toLowerCase()
+      ) {
+        return;
+      }
+      if (view.status === 'unavailable') {
+        setTokens(null);
+        setTokensUpdatedAt(null);
+        setTokenStatus('unavailable');
+        return;
+      }
+      setTokens(view.tokens);
+      setTokensUpdatedAt(view.updatedAt);
+      setTokenStatus(view.status === 'cached' ? 'cached' : 'ready');
+    },
+    [],
+  );
+
+  const applyTokens = useCallback(
+    async (
+      expected: {chainId: number; address: string},
+      isCurrent: () => boolean,
+    ) => {
+      const view = await refreshDiscoveredErc20s(
+        networkRef.current,
+        expected.address,
+      );
+      showTokens(expected, isCurrent, view);
+      return view.status;
+    },
+    [showTokens],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const address = activeAccount?.address;
+    if (!address || network.custom) {
+      setTokens(null);
+      setTokensUpdatedAt(null);
+      setTokenStatus('loading');
+      return;
+    }
+    const expected = {chainId: network.chainId, address};
+    const peeked = peekDiscoveredErc20s(expected.address, expected.chainId);
+    if (peeked) {
+      setTokens(peeked.response);
+      setTokensUpdatedAt(peeked.updatedAt);
+      setTokenStatus('ready');
+    } else {
+      setTokens(null);
+      setTokensUpdatedAt(null);
+      setTokenStatus('loading');
+    }
+    const isCurrent = () =>
+      !cancelled &&
+      !networkRef.current.custom &&
+      networkRef.current.chainId === expected.chainId &&
+      accountRef.current?.address?.toLowerCase() ===
+        expected.address.toLowerCase();
+    void (async () => {
+      const cached = await readDiscoveredErc20s(
+        expected.address,
+        expected.chainId,
+      );
+      if (cached && isCurrent()) {
+        setTokens(cached.response);
+        setTokensUpdatedAt(cached.updatedAt);
+        setTokenStatus('ready');
+      }
+      const status = await applyTokens(expected, isCurrent);
+      if (
+        !isCurrent() ||
+        status === 'fresh' ||
+        status === 'stale' ||
+        status === 'unsupported'
+      ) {
+        return;
+      }
+      retryTimer = setTimeout(() => {
+        if (!isCurrent()) return;
+        void applyTokens(expected, isCurrent);
+      }, EVM_NATIVE_BALANCE_RETRY_MS);
+    })();
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [activeAccount?.address, network.chainId, network.custom, applyTokens]);
 
   const onEstimate = async () => {
+    const chainId = network.chainId;
+    const from = activeAccount?.address;
+    if (!from) return;
     setBusy(true);
     try {
       const next = await dispatch(prepareEvmNativeSend(sendTo, sendAmount));
+      if (
+        !next ||
+        next.chainId !== chainId ||
+        next.from.toLowerCase() !== from.toLowerCase() ||
+        networkRef.current.chainId !== chainId ||
+        accountRef.current?.address?.toLowerCase() !== from.toLowerCase()
+      ) {
+        return;
+      }
       setEstimate(next);
     } finally {
       setBusy(false);
@@ -226,7 +445,16 @@ export default function EvmWalletHome() {
         setSendAmount('');
         setEstimate(null);
         setPanel('home');
-        await refreshBalance();
+        const address = activeAccount?.address;
+        if (address) {
+          await applyBalance(
+            {chainId: network.chainId, address},
+            () =>
+              networkRef.current.chainId === network.chainId &&
+              accountRef.current?.address?.toLowerCase() ===
+                address.toLowerCase(),
+          );
+        }
       }
     } finally {
       setBusy(false);
@@ -577,9 +805,19 @@ export default function EvmWalletHome() {
   ).getOperationButtonStylesheet();
   const colors = getColors(theme);
   const onRefresh = async () => {
+    const address = activeAccount?.address;
+    if (!address) return;
+    const expected = {chainId: network.chainId, address};
     setRefreshing(true);
     try {
-      await refreshBalance();
+      const isCurrent = () =>
+        networkRef.current.chainId === expected.chainId &&
+        accountRef.current?.address?.toLowerCase() ===
+          expected.address.toLowerCase();
+      await applyBalance(expected, isCurrent);
+      if (!networkRef.current.custom) {
+        await applyTokens(expected, isCurrent);
+      }
       dispatch(refreshEvmPending());
     } finally {
       setRefreshing(false);
@@ -619,6 +857,18 @@ export default function EvmWalletHome() {
           ? balanceLabel
           : `${balanceLabel} ${network.symbol}`}
       </Text>
+      {balanceUpdatedAt ? (
+        <Text style={[styles.updated, {color: colors.secondaryText}]}>
+          {translate('evm.balance.updated', {
+            updatedAt: moment(balanceUpdatedAt).fromNow(),
+          })}
+        </Text>
+      ) : null}
+      {network.custom ? (
+        <Text style={[styles.coverage, {color: colors.secondaryText}]}>
+          {translate('evm.network.custom.caption')}
+        </Text>
+      ) : null}
 
       {openPending.length > 0 && (
         <Pressable
@@ -630,10 +880,11 @@ export default function EvmWalletHome() {
           {openPending.map((item) => (
             <Text key={item.id} style={textColor}>
               {statusLabel(item)} · nonce {item.nonce}
-              {item.valueWei
-                ? ` · ${formatEvmNativeBalance(BigInt(item.valueWei))} ${
-                    network.symbol
-                  }`
+                {item.valueWei
+                ? ` · ${formatEvmNativeBalance(
+                    BigInt(item.valueWei),
+                    network.decimals,
+                  )} ${network.symbol}`
                 : ''}
             </Text>
           ))}
@@ -729,6 +980,71 @@ export default function EvmWalletHome() {
               </View>
             )}
           </View>
+          {!network.custom && (
+            <View style={styles.tokenList}>
+              {tokenStatus === 'cached' ? (
+                <Text style={[styles.tokenNote, textColor]}>
+                  {translate('evm.tokens.cache_warning')}
+                </Text>
+              ) : null}
+              {tokens?.map((token) => (
+                <View
+                  key={token.contractAddress}
+                  style={[
+                    styles.tokenContainer,
+                    {
+                      borderColor: colors.cardBorderColor,
+                      backgroundColor: colors.secondaryCardBgColor,
+                    },
+                  ]}>
+                  <View style={styles.tokenRow}>
+                    <View style={styles.tokenIdentity}>
+                      <View style={styles.tokenIcon}>
+                        <Text style={styles.tokenIconText}>
+                          {token.symbol.slice(0, 1)}
+                        </Text>
+                      </View>
+                      <Text
+                        style={[styles.tokenSymbol, {color: colors.symbolText}]}>
+                        {token.symbol}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.tokenAmount,
+                        {color: colors.totalDisplayTextAmount},
+                      ]}>
+                      {token.display}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+              {tokenStatus === 'loading' && !tokens ? (
+                <Text style={[styles.tokenNote, textColor]}>
+                  {translate('evm.tokens.loading')}
+                </Text>
+              ) : null}
+              {(tokenStatus === 'ready' || tokenStatus === 'cached') &&
+              tokens?.length === 0 ? (
+                <Text style={[styles.tokenNote, textColor]}>
+                  {translate('evm.tokens.empty')}
+                </Text>
+              ) : null}
+              {tokenStatus === 'unavailable' ? (
+                <Text style={[styles.tokenNote, textColor]}>
+                  {translate('evm.tokens.error')}
+                </Text>
+              ) : null}
+              {tokensUpdatedAt &&
+              (tokenStatus === 'ready' || tokenStatus === 'cached') ? (
+                <Text style={[styles.tokenNote, textColor]}>
+                  {translate('evm.balance.updated', {
+                    updatedAt: moment(tokensUpdatedAt).fromNow(),
+                  })}
+                </Text>
+              ) : null}
+            </View>
+          )}
         </View>
       </View>
     </ScrollView>
@@ -751,6 +1067,19 @@ const styles = StyleSheet.create({
     ...headerH2Primary,
     textAlign: 'center',
     marginTop: 4,
+    marginBottom: 4,
+  },
+  updated: {
+    ...body_primary_body_2,
+    textAlign: 'center',
+    opacity: 0.7,
+    marginBottom: 12,
+  },
+  coverage: {
+    ...body_primary_body_2,
+    textAlign: 'center',
+    marginHorizontal: MARGIN_PADDING,
+    marginTop: -8,
     marginBottom: 16,
   },
   pendingBanner: {
@@ -759,6 +1088,11 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   pendingAction: {color: PRIMARY_RED_COLOR, fontWeight: '600'},
+  tokenList: {width: '100%', gap: 8, marginTop: 8},
+  tokenNote: {
+    ...body_primary_body_2,
+    marginHorizontal: 4,
+  },
   tokenContainer: {
     borderWidth: 1,
     borderRadius: 20,

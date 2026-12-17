@@ -98,12 +98,69 @@
     "network": {
       "label": "Network",
       "testnet": "testnet",
-      "provisional": "Sepolia (provisional testnet)"
+      "manage": "Manage chains",
+      "popular": "Popular chains",
+      "testnets": "Testnets",
+      "custom_chains": "Custom chains",
+      "show_testnets": "Show testnets",
+      "search": "Search chains...",
+      "empty": "No chains match your search.",
+      "provisional": "Sepolia (provisional testnet)",
+      "rpc": {
+        "title": "RPC Node",
+        "auto": "Switch automatically",
+        "auto_hint": "Will always select the best RPC node for you",
+        "add_text": "Add your RPC node here:",
+        "set_active": "Set new RPC node as active",
+        "save": "Save",
+        "already_in_list": "This RPC is already in the list",
+        "invalid_chain": "This RPC is not responding for the selected chain.",
+        "invalid_url": "Please enter at least one valid HTTP or HTTPS RPC URL.",
+        "http_warning": "This RPC uses HTTP and is not encrypted. Only add it if you trust this endpoint."
+      },
+      "custom": {
+        "add": "Add custom chain",
+        "title": "Add custom chain",
+        "caption": "Custom chains have limited support. Features such as token discovery and automatic history loading may be unavailable.",
+        "name": "Chain name",
+        "chain_id": "Chain ID",
+        "symbol": "Currency symbol",
+        "rpc": "RPC URLs",
+        "rpc_placeholder": "https://…",
+        "add_rpc": "Add another RPC URL",
+        "remove_rpc": "Remove",
+        "explorer": "Block explorer URL (optional)",
+        "testnet": "This is a testnet",
+        "save": "Save chain",
+        "delete": "Delete",
+        "delete_confirm": "Remove \"{{name}}\" from your custom chains? This cannot be undone.",
+        "cancel": "Cancel",
+        "view_qr": "View QR code",
+        "import_qr": "Import QR code",
+        "qr_invalid": "This QR code is not a Keychain custom chain.",
+        "error_name": "Please enter a chain name.",
+        "error_symbol": "Please enter a currency symbol.",
+        "error_rpc": "Please enter at least one valid HTTP or HTTPS RPC URL.",
+        "error_rpc_duplicate": "Each RPC URL must be unique.",
+        "error_rpc_unreachable": "We could not reach every RPC. Each URL must respond to JSON-RPC (e.g. eth_blockNumber) over HTTP or HTTPS. Fix or remove failing endpoints and try again.",
+        "error_chain_id": "Please enter a valid chain ID (decimal or 0x hex).",
+        "error_duplicate": "A custom chain with this ID is already added.",
+        "error_default_exists": "This chain is already available as a default chain. Enable it from the chain list instead.",
+        "error_explorer": "Enter a valid HTTP or HTTPS block explorer URL, or leave it empty.",
+        "error_generic": "Could not save this chain. Please check your entries and try again."
+      }
     },
     "balance": {
       "label": "Balance",
       "unavailable": "Balance unavailable",
-      "refresh": "Refresh balance"
+      "refresh": "Refresh balance",
+      "updated": "Updated {{updatedAt}}"
+    },
+    "tokens": {
+      "loading": "Loading auto-detected tokens...",
+      "empty": "No auto-detected tokens found for this network.",
+      "error": "Could not load auto-detected tokens for this network.",
+      "cache_warning": "The EVM service is unavailable. Showing last known asset information; balances may refresh, but token and NFT details might be outdated."
     },
     "receive": {
       "title": "Receive",

@@ -19,7 +19,12 @@ import {
   setEvmAccountHidden,
   updateEvmAccountNickname,
 } from 'utils/evm/evm-storage.utils';
-import {createEvmBalanceReader} from 'utils/evm/evm-rpc.utils';
+import {registerEvmAccounts} from 'utils/evm/evm-light-node-registration.utils';
+import {ensureActiveEvmNetwork} from 'utils/evm/evm-network.utils';
+import {
+  readEvmAddressBalance,
+  runWithEvmRpcFailover,
+} from 'utils/evm/evm-rpc.utils';
 import {EvmAccountSource} from 'utils/evm/evm-wallet.types';
 
 export const initEvmAccounts = (
@@ -28,6 +33,14 @@ export const initEvmAccounts = (
   type: INIT_EVM_ACCOUNTS,
   payload: {accounts},
 });
+
+/** Store the public accounts, enable the chain in use, and register it. */
+export const publishEvmAccounts =
+  (accounts: EvmAccountRecord[]): AppThunk<void> =>
+  (dispatch) => {
+    dispatch(initEvmAccounts(accounts));
+    void registerEvmAccounts(accounts);
+  };
 
 const persistErrorMessage = (
   result: Extract<EvmSeedPersistResult, {ok: false}>,
@@ -84,7 +97,7 @@ export const restoreEvmSeed =
     }
 
     maybeOfferBiometrics(previousHiveCount, previousEvmCount, mk);
-    dispatch(initEvmAccounts(result.accounts));
+    dispatch(publishEvmAccounts(result.accounts));
     Toast.show(
       `${translate('evm.restore.success')}. ${translate(
         'evm.restore.discover_next',
@@ -129,7 +142,7 @@ export const confirmEvmWalletCreate =
     }
 
     maybeOfferBiometrics(previousHiveCount, previousEvmCount, mk);
-    dispatch(initEvmAccounts(result.accounts));
+    dispatch(publishEvmAccounts(result.accounts));
     Toast.show(translate('evm.create.success'));
     return true;
   };
@@ -155,7 +168,7 @@ export const importEvmPrivateKey =
     }
 
     maybeOfferBiometrics(previousHiveCount, previousEvmCount, mk);
-    dispatch(initEvmAccounts(result.accounts));
+    dispatch(publishEvmAccounts(result.accounts));
     Toast.show(translate('evm.import.success'));
     return true;
   };
@@ -182,13 +195,12 @@ export const addNextEvmAddress =
       return;
     }
 
-    dispatch(initEvmAccounts(result.accounts));
+    dispatch(publishEvmAccounts(result.accounts));
     Toast.show(translate('evm.manage.add_next_success'));
   };
 
 /**
- * Scan derived addresses for native balance and persist the selected set.
- * Uses the provisional DEV discovery RPC until M2 picks an indexed testnet.
+ * Scan derived addresses for native balance on the selected network.
  */
 export const discoverEvmAddresses =
   (seedId: number): AppThunk =>
@@ -199,10 +211,14 @@ export const discoverEvmAddresses =
       return;
     }
 
+    const network = await ensureActiveEvmNetwork();
     const result = await discoverAndPersistEvmSeedAddresses(
       mk,
       seedId,
-      createEvmBalanceReader(),
+      (address) =>
+        runWithEvmRpcFailover(network, (rpcUrl) =>
+          readEvmAddressBalance(rpcUrl, address, network.chainId),
+        ),
     );
     if (!result.ok) {
       Toast.show(
@@ -213,7 +229,7 @@ export const discoverEvmAddresses =
       return;
     }
 
-    dispatch(initEvmAccounts(result.accounts));
+    dispatch(publishEvmAccounts(result.accounts));
     Toast.show(translate('evm.manage.discover_success'));
   };
 
@@ -242,7 +258,7 @@ export const forgetEvmAccount =
       return;
     }
 
-    dispatch(initEvmAccounts(result.accounts));
+    dispatch(publishEvmAccounts(result.accounts));
     Toast.show(translate('evm.manage.removed'));
   };
 
@@ -269,7 +285,7 @@ export const renameEvmAccount =
       Toast.show(translate('evm.manage.rename_failed'));
       return;
     }
-    dispatch(initEvmAccounts(result.accounts));
+    dispatch(publishEvmAccounts(result.accounts));
     Toast.show(translate('evm.manage.renamed'));
   };
 
@@ -286,7 +302,7 @@ export const hideEvmAccount =
       Toast.show(translate('evm.manage.hide_failed'));
       return;
     }
-    dispatch(initEvmAccounts(result.accounts));
+    dispatch(publishEvmAccounts(result.accounts));
     const {hydrateActiveEvmAddress} = await import('./evmWallet');
     await dispatch(hydrateActiveEvmAddress(result.accounts));
     Toast.show(
@@ -305,5 +321,5 @@ export const reorderVisibleEvmAccounts =
     if (!result.ok) {
       return;
     }
-    dispatch(initEvmAccounts(result.accounts));
+    dispatch(publishEvmAccounts(result.accounts));
   };

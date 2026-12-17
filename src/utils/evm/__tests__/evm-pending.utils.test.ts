@@ -29,5 +29,7 @@ describe('evm-pending.utils', () => {
     const blockers = await getActiveNonceBlockers('0xabc', 11155111);
     expect(blockers).toHaveLength(1);
     expect(blockers[0].nonce).toBe(3);
+    expect(await getActiveNonceBlockers('0xabc', 1)).toHaveLength(0);
+    expect(await getActiveNonceBlockers('0xother', 11155111)).toHaveLength(0);
   });
 });
